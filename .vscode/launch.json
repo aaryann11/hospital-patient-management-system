@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Flask: HMS",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "flask",
+      "args": ["--app", "run", "run", "--no-debugger", "--no-reload", "--port","5002"],
+      "jinja": true
+    }
+  ]
+}
