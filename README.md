@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Hospital & Patient Management System
 
 ---
@@ -193,3 +194,7 @@ If a URL changes later, every link built with `url_for` keeps working.
 - **SQL (later):** always pass values as parameters, e.g. `cur.execute("... WHERE id = %s", (id,))`. Never build SQL with f-strings, because that allows SQL injection.
 
 ---
+=======
+# hospital-patient-management-system
+A PostgreSQL-backed hospital and patient management system developed using Python Flask for a DBMS course project.
+>>>>>>> fb9fb353db11e0361572ca12db693bba453d3101
