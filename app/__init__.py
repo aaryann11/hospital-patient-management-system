@@ -11,9 +11,18 @@ def create_app(config_name=None):
     if not app.config.get("SECRET_KEY"):
         raise RuntimeError("SECRET_KEY missing: copy .env.example to .env")
 
-    @app.route("/")
-    def hello():
-        return "HIEEEEE"
-
+    register_blueprints(app)
     return app
 
+def register_blueprints(app):
+    from .routes.public import bp as public_bp
+    from .routes.admin import bp as admin_bp
+    from .routes.doctor import bp as doctor_bp
+    from .routes.patient import bp as patient_bp
+    from .routes.auth import bp as auth_bp
+
+    app.register_blueprint(public_bp)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp, url_prefix="/admin")
+    app.register_blueprint(doctor_bp, url_prefix="/doctor")
+    app.register_blueprint(patient_bp, url_prefix="/patient")
