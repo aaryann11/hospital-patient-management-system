@@ -11,6 +11,8 @@ def create_app(config_name=None):
     if not app.config.get("SECRET_KEY"):
         raise RuntimeError("SECRET_KEY missing: copy .env.example to .env")
 
+    from .security import load_current_user
+    app.before_request(load_current_user)
     register_blueprints(app)
     return app
 
