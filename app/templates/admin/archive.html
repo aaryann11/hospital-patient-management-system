@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block title %}Archive{% endblock %}
+{% block heading %}Archive{% endblock %}
+{% block subheading %}Archived sample records from the local development dataset.{% endblock %}
+
+{% block content %}
+<style>
+    .admin-archive {
+        display: grid;
+        gap: 2rem;
+        max-width: 1100px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .archive-section h2 {
+        margin: 0 0 0.75rem;
+        color: #173b4d;
+        font-size: 1.25rem;
+    }
+
+    .archive-table-wrap {
+        overflow-x: auto;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .archive-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .archive-table th,
+    .archive-table td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid #d9e1e8;
+        vertical-align: top;
+    }
+
+    .archive-table th {
+        color: #173b4d;
+        background: #f2f6f7;
+        font-size: 0.9rem;
+    }
+
+    .archive-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .archive-empty {
+        padding: 1.25rem;
+        color: #43515c;
+        text-align: center;
+    }
+</style>
+
+<div class="admin-archive">
+    <section class="archive-section" aria-labelledby="archived-departments-heading">
+        <h2 id="archived-departments-heading">Departments</h2>
+        <div class="archive-table-wrap">
+            <table class="archive-table">
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Extension</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for department in departments %}
+                    <tr>
+                        <td>{{ department.department_id }}</td>
+                        <td>{{ department.department_name }}</td>
+                        <td>{{ department.extension }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td class="archive-empty" colspan="3">No archived departments.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="archive-section" aria-labelledby="archived-doctors-heading">
+        <h2 id="archived-doctors-heading">Doctors</h2>
+        <div class="archive-table-wrap">
+            <table class="archive-table">
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Doctor</th>
+                        <th scope="col">Specialization</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for doctor in doctors %}
+                    <tr>
+                        <td>{{ doctor.doctor_id }}</td>
+                        <td>Dr. {{ doctor.first_name }} {{ doctor.last_name }}</td>
+                        <td>{{ doctor.specialization }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td class="archive-empty" colspan="3">No archived doctors.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="archive-section" aria-labelledby="archived-patients-heading">
+        <h2 id="archived-patients-heading">Patients</h2>
+        <div class="archive-table-wrap">
+            <table class="archive-table">
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Patient</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for patient in patients %}
+                    <tr>
+                        <td>{{ patient.patient_id }}</td>
+                        <td>{{ patient.first_name }} {{ patient.last_name }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td class="archive-empty" colspan="2">No archived patients.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

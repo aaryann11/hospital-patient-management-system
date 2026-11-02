@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Patient History{% endblock %}
+{% block heading %}Patient history{% endblock %}
+{% block subheading %}Visit history for {{ patient.first_name }} {{ patient.last_name }}, shown newest first.{% endblock %}
+
+{% block content %}
+<style>
+    .patient-history {
+        max-width: 1000px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .patient-history-panel,
+    .patient-history-entry {
+        padding: 1.25rem;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .patient-history-entry + .patient-history-entry {
+        margin-top: 1rem;
+    }
+
+    .patient-history-panel h2,
+    .patient-history-entry h2,
+    .patient-history-entry h3 {
+        margin: 0 0 0.9rem;
+        color: #173b4d;
+    }
+
+    .patient-history-entry h3 {
+        margin-top: 1.25rem;
+        font-size: 1rem;
+    }
+
+    .patient-history-details {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+        gap: 0.9rem 1.25rem;
+        margin: 0;
+    }
+
+    .patient-history-details div {
+        min-width: 0;
+    }
+
+    .patient-history-details dt {
+        color: #43515c;
+        font-size: 0.9rem;
+    }
+
+    .patient-history-details dd {
+        margin: 0.25rem 0 0;
+        color: #173b4d;
+        overflow-wrap: anywhere;
+    }
+
+    .patient-history-note {
+        margin: 0;
+        white-space: pre-wrap;
+    }
+
+    .patient-history-empty {
+        margin: 0;
+        padding: 1rem;
+        border-left: 4px solid #176b67;
+        color: #43515c;
+        background: #f2f6f7;
+    }
+
+    .patient-history-prescription-list {
+        margin: 0;
+        padding-left: 1.25rem;
+    }
+
+    .patient-history-prescription-list li + li {
+        margin-top: 0.5rem;
+    }
+</style>
+
+<section class="patient-history" aria-label="Patient medical history">
+    <div class="patient-history-panel">
+        <h2>Patient details</h2>
+        <dl class="patient-history-details">
+            <div>
+                <dt>Patient ID</dt>
+                <dd>{{ patient.patient_id }}</dd>
+            </div>
+            <div>
+                <dt>Name</dt>
+                <dd>{{ patient.first_name }} {{ patient.last_name }}</dd>
+            </div>
+            {% if patient.dob %}
+            <div>
+                <dt>Date of birth</dt>
+                <dd>{{ patient.dob.strftime("%b %d, %Y") }}</dd>
+            </div>
+            {% endif %}
+            {% if patient.gender %}
+            <div>
+                <dt>Gender</dt>
+                <dd>{{ patient.gender }}</dd>
+            </div>
+            {% endif %}
+        </dl>
+    </div>
+
+    <h2>Visit history</h2>
+    {% for entry in history %}
+    <article class="patient-history-entry">
+        <h2>Visit on {{ entry.appointment.date.strftime("%b %d, %Y") }}</h2>
+        <dl class="patient-history-details">
+            {% if entry.appointment.time %}
+            <div>
+                <dt>Time</dt>
+                <dd>{{ entry.appointment.time.strftime("%I:%M %p").lstrip("0") }}</dd>
+            </div>
+            {% endif %}
+            {% if entry.appointment.doctor_name %}
+            <div>
+                <dt>Doctor</dt>
+                <dd>{{ entry.appointment.doctor_name }}</dd>
+            </div>
+            {% endif %}
+            {% if entry.appointment.department_name %}
+            <div>
+                <dt>Department</dt>
+                <dd>{{ entry.appointment.department_name }}</dd>
+            </div>
+            {% endif %}
+        </dl>
+
+        {% if entry.consultation %}
+        <h3>Consultation</h3>
+        <dl class="patient-history-details">
+            {% if entry.consultation.get("symptoms") %}
+            <div>
+                <dt>Symptoms</dt>
+                <dd>{{ entry.consultation.symptoms }}</dd>
+            </div>
+            {% endif %}
+            {% if entry.consultation.get("diagnosis") %}
+            <div>
+                <dt>Diagnosis</dt>
+                <dd>{{ entry.consultation.diagnosis }}</dd>
+            </div>
+            {% endif %}
+        </dl>
+        {% if entry.consultation.get("doctor_notes") %}
+        <h3>Doctor notes</h3>
+        <p class="patient-history-note">{{ entry.consultation.doctor_notes }}</p>
+        {% endif %}
+        {% if not entry.consultation.get("symptoms") and not entry.consultation.get("diagnosis") and not entry.consultation.get("doctor_notes") %}
+        <p class="patient-history-empty">No consultation details recorded.</p>
+        {% endif %}
+        {% else %}
+        <p class="patient-history-empty">No consultation recorded for this visit.</p>
+        {% endif %}
+
+        {% if entry.prescription %}
+        <h3>Prescription</h3>
+        {% if entry.prescription.get("issued_at") %}
+        <p>Issued {{ entry.prescription.issued_at.strftime("%b %d, %Y %I:%M %p") }}</p>
+        {% endif %}
+        {% if entry.prescription["items"] %}
+        <ul class="patient-history-prescription-list">
+            {% for item in entry.prescription["items"] %}
+            <li>
+                <strong>{{ item.medicine_name }}</strong>
+                {% if item.dosage %}{{ item.dosage }}{% endif %}
+                {% if item.frequency %}; {{ item.frequency }}{% endif %}
+                {% if item.duration %}; {{ item.duration }}{% endif %}
+                {% if item.instructions %}<br>{{ item.instructions }}{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="patient-history-empty">No prescription items recorded.</p>
+        {% endif %}
+        {% else %}
+        <p class="patient-history-empty">No prescription recorded for this visit.</p>
+        {% endif %}
+    </article>
+    {% else %}
+    <p class="patient-history-empty">No visit history is available for this patient.</p>
+    {% endfor %}
+</section>
+{% endblock %}

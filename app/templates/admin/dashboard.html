@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard{% endblock %}
+{% block heading %}Admin dashboard{% endblock %}
+{% block subheading %}An overview of active departments, doctors, and patients.{% endblock %}
+
+{% block content %}
+<style>
+    .admin-overview {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: 1rem;
+        max-width: 960px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .admin-stat {
+        padding: 1.25rem;
+        border: 1px solid #d9e1e8;
+        border-left: 4px solid #176b67;
+        background: #fff;
+    }
+
+    .admin-stat-label {
+        margin: 0;
+        color: #43515c;
+        font-size: 0.95rem;
+    }
+
+    .admin-stat-value {
+        margin: 0.5rem 0 0;
+        color: #173b4d;
+        font-size: 2rem;
+        font-weight: 700;
+        line-height: 1.1;
+    }
+
+    .admin-stat-link {
+        display: inline-block;
+        margin-top: 0.75rem;
+        color: #176b67;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+    }
+
+    .admin-stat-link:focus-visible {
+        outline: 2px solid #176b67;
+        outline-offset: 3px;
+    }
+</style>
+
+<section class="admin-overview" aria-label="Active record totals">
+    <article class="admin-stat">
+        <h2 class="admin-stat-label">Departments</h2>
+        <p class="admin-stat-value">{{ department_count }}</p>
+        <a class="admin-stat-link" href="{{ url_for('admin.departments') }}">View departments</a>
+    </article>
+    <article class="admin-stat">
+        <h2 class="admin-stat-label">Doctors</h2>
+        <p class="admin-stat-value">{{ doctor_count }}</p>
+        <a class="admin-stat-link" href="{{ url_for('admin.doctors') }}">View doctors</a>
+    </article>
+    <article class="admin-stat">
+        <h2 class="admin-stat-label">Patients</h2>
+        <p class="admin-stat-value">{{ patient_count }}</p>
+        <a class="admin-stat-link" href="{{ url_for('admin.patients') }}">View patients</a>
+    </article>
+    <article class="admin-stat">
+        <h2 class="admin-stat-label">Users</h2>
+        <a class="admin-stat-link" href="{{ url_for('admin.users') }}">View users</a>
+    </article>
+    <article class="admin-stat">
+        <h2 class="admin-stat-label">Archive</h2>
+        <a class="admin-stat-link" href="{{ url_for('admin.archive') }}">View archived records</a>
+    </article>
+</section>
+{% endblock %}
