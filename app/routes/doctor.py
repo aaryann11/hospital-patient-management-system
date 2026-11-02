@@ -1,7 +1,13 @@
 from flask import Blueprint, abort, g, render_template
 from ..data import repository
+from ..security import role_required
 
 bp = Blueprint("doctor",__name__)
+
+@bp.before_request
+@role_required("doctor")
+def _require_doctor():
+    """Runs before EVERY route in this file."""
 
 
 @bp.route("/")

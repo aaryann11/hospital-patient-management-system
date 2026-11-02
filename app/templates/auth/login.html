@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block heading %}Sign in{% endblock %}
+{% block content %}
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <p><label>Email <input type="email" name="email" class="form-control" required autofocus></label></p>
+  <p><label>Password <input type="password" name="password" class="form-control" required></label></p>
+  <button type="submit" class="btn btn-primary">Sign in</button>
+</form>
+{% endblock %}

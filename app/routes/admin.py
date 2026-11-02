@@ -1,8 +1,13 @@
 from flask import Blueprint, render_template
 from ..data import repository
+from ..security import role_required
 
 bp = Blueprint("admin",__name__)
 
+@bp.before_request
+@role_required("admin")
+def _require_admin():
+    """Runs before EVERY route in this file."""
 
 @bp.route("/")
 def dashboard():
