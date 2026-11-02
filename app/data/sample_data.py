@@ -1,4 +1,5 @@
 from datetime import date, time, datetime
+import bcrypt
 
 USERS = [
     {"user_id": 1, "email": "admin@hms.local", "role": "admin",
@@ -7,13 +8,16 @@ USERS = [
      "display_name": "Dr. John Smith", "doctor_id": 1, "patient_id": None, "is_active": True},
     {"user_id": 3, "email": "karen.doe@gmail.com", "role": "doctor",
      "display_name": "Dr. Karen Doe", "doctor_id": 2, "patient_id": None, "is_active": True},
-    {"user_id": 4, "email": "nurse.brown@hms.local", "role": "nurse",
-     "display_name": "Nurse Sarah Brown", "doctor_id": None, "patient_id": None, "is_active": True},
     {"user_id": 5, "email": "mark.hamil@example.com", "role": "patient",
      "display_name": "Mark Hamil", "doctor_id": None, "patient_id": 1, "is_active": True},
     {"user_id": 6, "email": "anne.hathaway@example.com", "role": "patient",
      "display_name": "Anne Hathaway", "doctor_id": None, "patient_id": 2, "is_active": True},
 ]
+
+DEMO_PASSWORD = "demo1234"
+_DEMO_HASH = bcrypt.hashpw(DEMO_PASSWORD.encode(), bcrypt.gensalt()).decode()
+for _user in USERS:
+  _user["password_hash"] = _DEMO_HASH
 
 DEPARTMENTS = [
     {"department_id":1, "department_name":"Cardiology", "extension":"101", "is_archived": False},
