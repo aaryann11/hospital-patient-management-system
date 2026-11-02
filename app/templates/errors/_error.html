@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}{{ error_title }}{% endblock %}
+{% block body_class %}page-404{% endblock %}
+{% block heading %}{{ error_title }}{% endblock %}
+
+{% block content %}
+<section id="error-404" class="error-404 section">
+  <div class="container" data-aos="fade-up" data-aos-delay="100">
+    <div class="row justify-content-center">
+      <div class="col-lg-8 text-center">
+        <div class="error-number" data-aos="zoom-in" data-aos-delay="200">{{ code }}</div>
+        <h1 class="error-title" data-aos="fade-up" data-aos-delay="300">{{ error_title }}</h1>
+        <p class="error-description" data-aos="fade-up" data-aos-delay="400">{{ error_message }}</p>
+        <div class="error-actions" data-aos="fade-up" data-aos-delay="500">
+          <a href="{{ url_for('public.index') }}" class="btn-primary">
+            <i class="bi bi-house"></i> Back to Home
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
