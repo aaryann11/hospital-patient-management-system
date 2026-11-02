@@ -8,8 +8,6 @@ USERS = [
      "display_name": "Dr. John Smith", "doctor_id": 1, "patient_id": None, "is_active": True},
     {"user_id": 3, "email": "karen.doe@gmail.com", "role": "doctor",
      "display_name": "Dr. Karen Doe", "doctor_id": 2, "patient_id": None, "is_active": True},
-    {"user_id": 4, "email": "nurse.brown@hms.local", "role": "nurse",
-     "display_name": "Nurse Sarah Brown", "doctor_id": None, "patient_id": None, "is_active": True},
     {"user_id": 5, "email": "mark.hamil@example.com", "role": "patient",
      "display_name": "Mark Hamil", "doctor_id": None, "patient_id": 1, "is_active": True},
     {"user_id": 6, "email": "anne.hathaway@example.com", "role": "patient",
