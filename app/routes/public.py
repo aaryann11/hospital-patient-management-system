@@ -1,28 +1,34 @@
 from flask import Blueprint
+from flask import render_template
+from flask import flash, request, redirect, url_for
 #blueprint
 
 bp = Blueprint("public", __name__)
 
 @bp.route("/")
 def index():
-    return "Home page"
+    return render_template("public/index.html")
 
 
 @bp.route("/about")
 def about():
-    return "About page"
+    return render_template("public/about.html")
 
 
 @bp.route("/departments")
 def departments():
-    return "Departments page"
+    return render_template("public/departments.html")
 
 
 @bp.route("/doctors")
 def doctors():
-    return "Doctors page"
+    return render_template("public/doctors.html")
 
 
-@bp.route("/contact")
+@bp.route("/contact", methods=["GET","POST"])
 def contact():
-    return "Contacts Page"
+    if request.method == "POST":
+        flash("Thanks! Message received.", "success")
+        return redirect(url_for("public.contact"))
+    return render_template("public/contact.html")
+
