@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Appointments{% endblock %}
+{% block heading %}Appointments{% endblock %}
+{% block subheading %}Hospital-wide appointment overview for the local prototype.{% endblock %}
+
+{% block content %}
+<style>
+    .nurse-appointments {
+        max-width: 1100px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .nurse-appointments-table-wrap {
+        overflow-x: auto;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .nurse-appointments-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .nurse-appointments-table th,
+    .nurse-appointments-table td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid #d9e1e8;
+        vertical-align: top;
+    }
+
+    .nurse-appointments-table th {
+        color: #173b4d;
+        background: #f2f6f7;
+        font-size: 0.9rem;
+    }
+
+    .nurse-appointments-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .nurse-appointments-empty {
+        padding: 1.5rem;
+        color: #43515c;
+        text-align: center;
+    }
+
+    .nurse-book-link {
+        display: inline-block;
+        margin-bottom: 1rem;
+        color: #176b67;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+    }
+
+    .nurse-book-link:focus-visible {
+        outline: 2px solid #176b67;
+        outline-offset: 3px;
+    }
+</style>
+
+<section class="nurse-appointments" aria-label="Hospital appointments">
+    <a class="nurse-book-link" href="{{ url_for('nurse.book_appointment') }}">Book Appointment</a>
+    <div class="nurse-appointments-table-wrap">
+        <table class="nurse-appointments-table">
+            <thead>
+                <tr>
+                    <th scope="col">Appointment ID</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Time</th>
+                    <th scope="col">Patient</th>
+                    <th scope="col">Doctor</th>
+                    <th scope="col">Department</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for appointment in appointments %}
+                <tr>
+                    <td>{{ appointment.appointment_id }}</td>
+                    <td>{{ appointment.date.strftime("%b %d, %Y") }}</td>
+                    <td>{{ appointment.time.strftime("%I:%M %p").lstrip("0") }}</td>
+                    <td>{{ appointment.patient_name }}</td>
+                    <td>{{ appointment.doctor_name }}</td>
+                    <td>{{ appointment.department_name }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td class="nurse-appointments-empty" colspan="6">No appointments are currently available.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

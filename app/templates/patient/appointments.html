@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}My Appointments{% endblock %}
+{% block heading %}My appointments{% endblock %}
+{% block subheading %}
+    {% if patient %}Appointments for {{ patient.first_name }} {{ patient.last_name }}.{% else %}Your patient profile is not available.{% endif %}
+{% endblock %}
+
+{% block content %}
+<style>
+    .patient-appointments-page {
+        max-width: 1100px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .patient-appointments-summary {
+        margin: 0 0 1.5rem;
+        padding: 1.25rem;
+        border: 1px solid #d9e1e8;
+        border-left: 4px solid #176b67;
+        background: #fff;
+    }
+
+    .patient-appointments-summary-label {
+        margin: 0;
+        color: #43515c;
+        font-size: 0.95rem;
+    }
+
+    .patient-appointments-summary-value {
+        margin: 0.5rem 0 0;
+        color: #173b4d;
+        font-size: 2rem;
+        font-weight: 700;
+        line-height: 1.1;
+    }
+
+    .patient-appointments-table-wrap {
+        overflow-x: auto;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .patient-appointments-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .patient-appointments-table th,
+    .patient-appointments-table td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid #d9e1e8;
+        vertical-align: top;
+    }
+
+    .patient-appointments-table th {
+        color: #173b4d;
+        background: #f2f6f7;
+        font-size: 0.9rem;
+    }
+
+    .patient-appointments-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .patient-appointments-message {
+        padding: 1.25rem;
+        border-left: 4px solid #176b67;
+        color: #43515c;
+        background: #f2f6f7;
+    }
+</style>
+
+<section class="patient-appointments-page" aria-label="Your appointments">
+    {% if not patient %}
+    <p class="patient-appointments-message">We could not find an active patient profile linked to your account.</p>
+    {% else %}
+    <div class="patient-appointments-summary">
+        <h2 class="patient-appointments-summary-label">Total appointments</h2>
+        <p class="patient-appointments-summary-value">{{ appointments|length }}</p>
+    </div>
+
+    <div class="patient-appointments-table-wrap">
+        <table class="patient-appointments-table">
+            <thead>
+                <tr>
+                    <th scope="col">Appointment ID</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Time</th>
+                    <th scope="col">Doctor</th>
+                    <th scope="col">Department</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for appointment in appointments %}
+                <tr>
+                    <td>{{ appointment.appointment_id }}</td>
+                    <td>{{ appointment.date.strftime("%b %d, %Y") }}</td>
+                    <td>{{ appointment.time.strftime("%I:%M %p").lstrip("0") }}</td>
+                    <td>{{ appointment.doctor_name }}</td>
+                    <td>{{ appointment.department_name }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td class="patient-appointments-message" colspan="5">You have no appointments currently scheduled.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

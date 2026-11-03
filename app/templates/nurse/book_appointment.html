@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Book Appointment{% endblock %}
+{% block heading %}Book an appointment{% endblock %}
+{% block subheading %}Appointment booking is not yet available in this prototype.{% endblock %}
+
+{% block content %}
+<style>
+    .nurse-booking {
+        max-width: 760px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .nurse-booking-panel {
+        padding: 1.5rem;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .nurse-booking-fields {
+        display: grid;
+        gap: 1.1rem;
+    }
+
+    .nurse-booking-field label {
+        display: block;
+        margin-bottom: 0.4rem;
+        color: #173b4d;
+        font-weight: 600;
+    }
+
+    .nurse-booking-field select,
+    .nurse-booking-field input {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 2.75rem;
+        padding: 0.55rem 0.7rem;
+        border: 1px solid #aebdc6;
+        background: #fff;
+        color: #173b4d;
+        font: inherit;
+    }
+
+    .nurse-booking-field select:focus-visible,
+    .nurse-booking-field input:focus-visible {
+        outline: 2px solid #176b67;
+        outline-offset: 2px;
+    }
+
+    .nurse-booking-hint {
+        margin: 0.35rem 0 0;
+        color: #52616b;
+        font-size: 0.9rem;
+    }
+
+    .nurse-booking-notice {
+        margin: 0 0 1.25rem;
+        padding: 1rem;
+        border-left: 4px solid #b36b16;
+        color: #553b1e;
+        background: #fbf3e7;
+    }
+
+    .nurse-booking-submit {
+        min-height: 2.75rem;
+        margin-top: 1.25rem;
+        padding: 0.55rem 1rem;
+        border: 0;
+        background: #65747c;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: not-allowed;
+    }
+</style>
+
+<section class="nurse-booking" aria-label="Appointment booking form">
+    <div class="nurse-booking-panel">
+        <p class="nurse-booking-notice" role="status">
+            Booking not yet available. The appointment write function is not implemented, so this form will not create an appointment.
+        </p>
+
+        <form method="post" action="{{ url_for('nurse.book_appointment') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="nurse-booking-fields">
+                <div class="nurse-booking-field">
+                    <label for="patient-id">Patient</label>
+                    <select id="patient-id" name="patient_id" required {% if not patients %}disabled{% endif %}>
+                        <option value="">Select a patient</option>
+                        {% for patient in patients %}
+                        <option value="{{ patient.patient_id }}">{{ patient.first_name }} {{ patient.last_name }} (ID {{ patient.patient_id }})</option>
+                        {% else %}
+                        <option value="" disabled>No active patients available</option>
+                        {% endfor %}
+                    </select>
+                    <p class="nurse-booking-hint">Required. Only active patients are listed.</p>
+                </div>
+
+                <div class="nurse-booking-field">
+                    <label for="doctor-id">Doctor</label>
+                    <select id="doctor-id" name="doctor_id" required {% if not doctors %}disabled{% endif %}>
+                        <option value="">Select a doctor</option>
+                        {% for doctor in doctors %}
+                        <option value="{{ doctor.doctor_id }}">
+                            Dr. {{ doctor.first_name }} {{ doctor.last_name }}{% if doctor.department_name %} - {{ doctor.department_name }}{% endif %}
+                        </option>
+                        {% else %}
+                        <option value="" disabled>No active doctors available</option>
+                        {% endfor %}
+                    </select>
+                    <p class="nurse-booking-hint">Required. Only active doctors are listed.</p>
+                </div>
+
+                <div class="nurse-booking-field">
+                    <label for="appointment-date">Appointment date</label>
+                    <input id="appointment-date" name="date" type="date" required>
+                    <p class="nurse-booking-hint">Required. Choose the requested appointment date.</p>
+                </div>
+
+                <div class="nurse-booking-field">
+                    <label for="appointment-time">Appointment time</label>
+                    <input id="appointment-time" name="time" type="time" required>
+                    <p class="nurse-booking-hint">Required. Choose the requested appointment time.</p>
+                </div>
+            </div>
+
+            <button class="nurse-booking-submit" type="submit" disabled>Booking unavailable</button>
+        </form>
+    </div>
+</section>
+{% endblock %}

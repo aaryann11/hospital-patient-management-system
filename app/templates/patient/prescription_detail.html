@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Prescription Details{% endblock %}
+{% block heading %}Prescription details{% endblock %}
+{% block subheading %}Prescription information for your account.{% endblock %}
+
+{% block content %}
+<style>
+    .patient-prescription-detail {
+        max-width: 900px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .patient-prescription-panel {
+        padding: 1.25rem;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .patient-prescription-panel + .patient-prescription-panel {
+        margin-top: 1.25rem;
+    }
+
+    .patient-prescription-panel h2 {
+        margin: 0 0 1rem;
+        color: #173b4d;
+        font-size: 1.15rem;
+    }
+
+    .patient-prescription-details {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: 1rem;
+        margin: 0;
+    }
+
+    .patient-prescription-details div {
+        min-width: 0;
+    }
+
+    .patient-prescription-details dt {
+        color: #43515c;
+        font-size: 0.9rem;
+    }
+
+    .patient-prescription-details dd {
+        margin: 0.25rem 0 0;
+        color: #173b4d;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .patient-prescription-items {
+        margin: 0;
+        padding-left: 1.25rem;
+    }
+
+    .patient-prescription-items li + li {
+        margin-top: 0.75rem;
+    }
+
+    .patient-prescription-item-name {
+        color: #173b4d;
+        font-weight: 600;
+    }
+
+    .patient-prescription-note {
+        margin: 0.25rem 0 0;
+        color: #43515c;
+        white-space: pre-wrap;
+    }
+
+    .patient-prescription-message {
+        margin: 0;
+        padding: 1rem;
+        border-left: 4px solid #176b67;
+        color: #43515c;
+        background: #f2f6f7;
+    }
+
+    .patient-prescription-back {
+        display: inline-block;
+        margin-top: 1rem;
+        color: #176b67;
+        font-weight: 600;
+        text-underline-offset: 0.15em;
+    }
+</style>
+
+<section class="patient-prescription-detail" aria-label="Prescription information">
+    <div class="patient-prescription-panel">
+        <h2>Prescription summary</h2>
+        <dl class="patient-prescription-details">
+            <div>
+                <dt>Prescription ID</dt>
+                <dd>{{ prescription.prescription_id }}</dd>
+            </div>
+            <div>
+                <dt>Issued</dt>
+                <dd>
+                    {% if prescription.get("issued_at") %}
+                    {{ prescription.issued_at.strftime("%b %d, %Y %I:%M %p") }}
+                    {% else %}
+                    Not available
+                    {% endif %}
+                </dd>
+            </div>
+            <div>
+                <dt>Prescribing doctor</dt>
+                <dd>{{ prescription.get("doctor_name") or "Not available" }}</dd>
+            </div>
+            <div>
+                <dt>Diagnosis</dt>
+                <dd>{{ prescription.get("diagnosis") or "Not recorded" }}</dd>
+            </div>
+        </dl>
+    </div>
+
+    <div class="patient-prescription-panel">
+        <h2>Medication items</h2>
+        {% set items = prescription.get("items") or [] %}
+        {% if items %}
+        <ul class="patient-prescription-items">
+            {% for item in items %}
+            <li>
+                {% if item.get("medicine_name") %}
+                <span class="patient-prescription-item-name">{{ item.medicine_name }}</span>
+                {% endif %}
+                {% if item.get("dosage") %}{{ item.dosage }}{% endif %}
+                {% if item.get("frequency") %}; {{ item.frequency }}{% endif %}
+                {% if item.get("duration") %}; {{ item.duration }}{% endif %}
+                {% if item.get("instructions") %}
+                <p class="patient-prescription-note">{{ item.instructions }}</p>
+                {% endif %}
+                {% if not item.get("medicine_name") and not item.get("dosage") and not item.get("frequency") and not item.get("duration") and not item.get("instructions") %}
+                <span>Medication details not available.</span>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="patient-prescription-message">No medication items are recorded for this prescription.</p>
+        {% endif %}
+    </div>
+
+    <a class="patient-prescription-back" href="{{ url_for('patient.prescriptions') }}">Back to prescriptions</a>
+</section>
+{% endblock %}
