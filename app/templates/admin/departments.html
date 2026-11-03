@@ -45,9 +45,22 @@
         color: #43515c;
         text-align: center;
     }
+
+    .department-add-link,
+    .department-edit-link {
+        color: #176b67;
+        font-weight: 600;
+        text-underline-offset: 0.15em;
+    }
+
+    .department-add-link {
+        display: inline-block;
+        margin-bottom: 1rem;
+    }
 </style>
 
 <section class="admin-departments" aria-label="Department list">
+    <a class="department-add-link" href="{{ url_for('admin.department_new') }}">Add Department</a>
     <div class="department-table-wrap">
         <table class="department-table">
             <thead>
@@ -55,6 +68,7 @@
                     <th scope="col">ID</th>
                     <th scope="col">Department</th>
                     <th scope="col">Extension</th>
+                    <th scope="col">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -63,10 +77,11 @@
                     <td>{{ department.department_id }}</td>
                     <td>{{ department.department_name }}</td>
                     <td>{{ department.extension }}</td>
+                    <td><a class="department-edit-link" href="{{ url_for('admin.department_edit', id=department.department_id) }}">Edit</a></td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td class="department-empty" colspan="3">No active departments found.</td>
+                    <td class="department-empty" colspan="4">No active departments found.</td>
                 </tr>
                 {% endfor %}
             </tbody>

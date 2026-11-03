@@ -51,9 +51,22 @@
         color: #43515c;
         text-align: center;
     }
+
+    .doctor-add-link,
+    .doctor-edit-link {
+        color: #176b67;
+        font-weight: 600;
+        text-underline-offset: 0.15em;
+    }
+
+    .doctor-add-link {
+        display: inline-block;
+        margin-bottom: 1rem;
+    }
 </style>
 
 <section class="admin-doctors" aria-label="Doctor list">
+    <a class="doctor-add-link" href="{{ url_for('admin.doctor_new') }}">Add Doctor</a>
     <div class="doctor-table-wrap">
         <table class="doctor-table">
             <thead>
@@ -63,6 +76,7 @@
                     <th scope="col">Department</th>
                     <th scope="col">Specialization</th>
                     <th scope="col">Email</th>
+                    <th scope="col">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -73,10 +87,11 @@
                     <td>{{ doctor.department_name }}</td>
                     <td>{{ doctor.specialization }}</td>
                     <td><a class="doctor-email" href="mailto:{{ doctor.email }}">{{ doctor.email }}</a></td>
+                    <td><a class="doctor-edit-link" href="{{ url_for('admin.doctor_edit', id=doctor.doctor_id) }}">Edit</a></td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td class="doctor-empty" colspan="5">No active doctors found.</td>
+                    <td class="doctor-empty" colspan="6">No active doctors found.</td>
                 </tr>
                 {% endfor %}
             </tbody>

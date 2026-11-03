@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template
+from flask import Blueprint, abort, render_template
 from ..data import repository
 from ..security import role_required
 
@@ -27,6 +27,28 @@ def departments():
     )
 
 
+@bp.route("/departments/new")
+def department_new():
+    return render_template(
+        "admin/department_form.html",
+        department=None,
+        mode="create",
+    )
+
+
+@bp.route("/departments/<int:id>/edit")
+def department_edit(id):
+    department = repository.get_department(id)
+    if department is None or department.get("is_archived"):
+        abort(404)
+
+    return render_template(
+        "admin/department_form.html",
+        department=department,
+        mode="edit",
+    )
+
+
 @bp.route("/doctors")
 def doctors():
     doctors = repository.list_doctors()
@@ -37,11 +59,83 @@ def doctors():
     return render_template("admin/doctors.html", doctors=doctors)
 
 
+@bp.route("/doctors/new")
+def doctor_new():
+    return render_template(
+        "admin/doctor_form.html",
+        doctor=None,
+        departments=repository.list_departments(),
+        mode="create",
+        department_notice=None,
+        unavailable_department=None,
+    )
+
+
+@bp.route("/doctors/<int:id>/edit")
+def doctor_edit(id):
+    doctor = repository.get_doctor(id)
+    if doctor is None or doctor.get("is_archived"):
+        abort(404)
+
+    departments = repository.list_departments()
+    department_id = doctor.get("department_id")
+    available_department_ids = {department["department_id"] for department in departments}
+    unavailable_department = None
+    department_notice = None
+
+    if department_id not in available_department_ids:
+        current_department = repository.get_department(department_id) if department_id is not None else None
+        if department_id is None:
+            unavailable_department = "No department assigned"
+            department_notice = "This doctor has no department assignment. It will not be changed by this form."
+        elif current_department is None:
+            unavailable_department = f"Unavailable department (ID {department_id})"
+            department_notice = "This doctor's existing department is missing. Its assignment has been preserved."
+        else:
+            unavailable_department = f"{current_department['department_name']} (archived)"
+            department_notice = "This doctor's existing department is archived. Its assignment has been preserved."
+
+    return render_template(
+        "admin/doctor_form.html",
+        doctor=doctor,
+        departments=departments,
+        mode="edit",
+        department_notice=department_notice,
+        unavailable_department=unavailable_department,
+    )
+
+
 @bp.route("/patients")
 def patients():
     return render_template(
         "admin/patients.html",
         patients=repository.list_patients(),
+    )
+
+
+@bp.route("/patients/new")
+def patient_new():
+    return render_template(
+        "admin/patient_form.html",
+        patient=None,
+        dob_value="",
+        mode="create",
+    )
+
+
+@bp.route("/patients/<int:id>/edit")
+def patient_edit(id):
+    patient = repository.get_patient(id)
+    if patient is None or patient.get("is_archived"):
+        abort(404)
+
+    dob = patient.get("dob")
+    dob_value = dob.strftime("%Y-%m-%d") if dob else ""
+    return render_template(
+        "admin/patient_form.html",
+        patient=patient,
+        dob_value=dob_value,
+        mode="edit",
     )
 
 
