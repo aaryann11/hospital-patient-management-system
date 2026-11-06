@@ -8,7 +8,7 @@
 --      (pgAdmin: right-click Databases > Create > Database).
 --   2. Open the Query Tool ON hospital_db and run this whole script.
 -- =====================================================================
-DROP VIEW IF EXISTS v_upcoming_appointments;
+DROP VIEW IF EXISTS v_upcoming_appointments, v_doctor_agenda, v_patient_history;
 DROP TABLE IF EXISTS payments, invoices, referrals, prescription_items, prescriptions,
   medicines, consultations, appointments, patients, doctor_schedules, doctors,
   rooms, departments, users, roles CASCADE;
@@ -341,6 +341,7 @@ CREATE INDEX idx_appt_patient          ON appointments(patient_id);
 CREATE INDEX idx_appt_doctor_date      ON appointments(doctor_id, appointment_date);
 CREATE INDEX idx_rx_patient            ON prescriptions(patient_id);
 CREATE INDEX idx_rx_items_rx           ON prescription_items(prescription_id);
+CREATE INDEX idx_rx_consultation       ON prescriptions(consultation_id);
 CREATE INDEX idx_referrals_patient     ON referrals(patient_id);
 CREATE INDEX idx_invoices_patient      ON invoices(patient_id);
 
@@ -375,3 +376,42 @@ WHERE a.appointment_date >= CURRENT_DATE
   AND a.status IN ('scheduled','confirmed')
   AND a.deleted_at IS NULL
 ORDER BY a.appointment_date, a.start_time;
+
+-- =====================================================================
+-- Doctor agenda: one row per appointment, with the patient's name and
+-- whether a consultation has been recorded yet.
+-- Use: SELECT * FROM v_doctor_agenda WHERE doctor_id = %s AND appointment_date = %s
+-- =====================================================================
+CREATE VIEW v_doctor_agenda AS
+SELECT a.appointment_id, a.doctor_id, a.patient_id,
+       a.appointment_date, a.start_time, a.end_time,
+       a.status, a.appointment_type, a.reason_for_visit,
+       p.first_name || ' ' || p.last_name AS patient_name,
+       r.room_number,
+       (c.consultation_id IS NOT NULL)    AS has_consultation
+FROM appointments a
+JOIN patients p          ON p.patient_id     = a.patient_id
+JOIN doctors d           ON d.doctor_id      = a.doctor_id
+LEFT JOIN rooms r        ON r.room_id        = d.room_id
+LEFT JOIN consultations c ON c.appointment_id = a.appointment_id
+WHERE a.deleted_at IS NULL;
+
+-- =====================================================================
+-- Patient history: one row per appointment, newest first, with the
+-- consultation and prescription (if any). Empty columns = not seen yet.
+-- Use: SELECT * FROM v_patient_history WHERE patient_id = %s
+-- =====================================================================
+CREATE VIEW v_patient_history AS
+SELECT a.appointment_id, a.patient_id, a.doctor_id,
+       a.appointment_date, a.start_time, a.status,
+       'Dr. ' || d.first_name || ' ' || d.last_name AS doctor_name,
+       dep.dept_name,
+       c.consultation_id, c.symptoms, c.diagnosis, c.treatment_plan, c.notes,
+       rx.prescription_id, rx.issue_date
+FROM appointments a
+JOIN doctors d            ON d.doctor_id       = a.doctor_id
+JOIN departments dep      ON dep.dept_id       = d.dept_id
+LEFT JOIN consultations c ON c.appointment_id  = a.appointment_id
+LEFT JOIN prescriptions rx ON rx.consultation_id = c.consultation_id
+WHERE a.deleted_at IS NULL
+ORDER BY a.appointment_date DESC, a.start_time DESC;

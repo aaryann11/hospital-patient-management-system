@@ -2,6 +2,7 @@
 # Rebuild hospital_db from scratch: tables, then demo data.
 # Usage (from the project folder):  sh db/reset.sh
 set -e
+export PGOPTIONS='-c client_min_messages=warning'
 cd "$(dirname "$0")"        # run from the db/ folder, wherever you call it from
  
 dropdb --if-exists hospital_db
