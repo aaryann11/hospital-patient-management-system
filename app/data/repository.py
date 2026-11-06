@@ -1,4 +1,5 @@
 from . import sample_data as sd
+from ..db import query_one
 
 def list_departments(include_archived = False):
     # TODO(schema): SELECT * FROM departments WHERE is_archived = false ORDER BY department_name or whatever query to get all departments
@@ -110,21 +111,28 @@ def list_users():
     return sorted(users, key=lambda u: (u["role"], u["email"]))
 
 
+_USER_SQL = """
+    SELECT u.user_id, u.email, u.password_hash, u.is_active,
+           r.role_name AS role,
+           d.doctor_id, p.patient_id,
+           COALESCE('Dr. ' || d.first_name || ' ' || d.last_name,
+                    p.first_name || ' ' || p.last_name,
+                    INITCAP(r.role_name)) AS display_name
+    FROM users u
+    JOIN roles r         ON r.role_id = u.role_id
+    LEFT JOIN doctors d  ON d.user_id = u.user_id
+    LEFT JOIN patients p ON p.user_id = u.user_id
+    WHERE u.deleted_at IS NULL 
+"""
+
+
 def get_user_by_id(user_id):
-    # TODO(schema): SELECT * FROM users WHERE user_id = %s
-    for u in sd.USERS:
-        if u["user_id"] == user_id:
-            return dict(u)
-    return None
+    return query_one(_USER_SQL + " AND u.user_id = %s", (user_id,))
 
 
 def get_user_by_email(email):
-    # TODO(schema): SELECT * FROM users WHERE lower(email) = lower(%s)
-    email = (email or "").strip().lower()
-    for u in sd.USERS:
-        if u["email"].lower() == email:
-            return dict(u)
-    return None
+    email = (email or "").strip()
+    return query_one(_USER_SQL + " AND lower(u.email) = lower(%s)", (email,))
 
 
 def get_appointment(appointment_id):

@@ -2,6 +2,7 @@ import os
 from flask import Flask
 from config import config_by_name
 from .extensions import csrf
+from . import db
 
 def create_app(config_name=None):
     config_name = config_name or os.environ.get("APP_CONFIG", "development")
@@ -13,6 +14,7 @@ def create_app(config_name=None):
         raise RuntimeError("SECRET_KEY missing: copy .env.example to .env")
 
     csrf.init_app(app)
+    db.init_app(app)
     from .security import load_current_user
     app.before_request(load_current_user)
     register_blueprints(app)
