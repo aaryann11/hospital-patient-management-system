@@ -4,9 +4,10 @@
 set -e
 export PGOPTIONS='-c client_min_messages=warning'
 cd "$(dirname "$0")"        # run from the db/ folder, wherever you call it from
+DB="${1:-hospital_db}"
  
-dropdb --if-exists hospital_db
-createdb hospital_db
-psql -q -v ON_ERROR_STOP=1 -d hospital_db -f hospital_db.sql
-psql -q -v ON_ERROR_STOP=1 -d hospital_db -f seed.sql
-echo "hospital_db is ready (demo password: demo1234)"
+dropdb --if-exists "$DB"
+createdb "$DB"
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f hospital_db.sql
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f seed.sql
+echo "$DB is ready (demo password: demo1234)"
