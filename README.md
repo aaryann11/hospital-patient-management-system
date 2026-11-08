@@ -194,3 +194,48 @@ If a URL changes later, every link built with `url_for` keeps working.
 - **SQL (later):** always pass values as parameters, e.g. `cur.execute("... WHERE id = %s", (id,))`. Never build SQL with f-strings, because that allows SQL injection.
 
 ---
+
+## Database setup (PostgreSQL)
+
+One-time setup on a Mac:
+
+~~~bash
+brew install postgresql@15
+brew services start postgresql@15
+~~~
+
+Add this line to your `.env` (it's also in `.env.example`):
+
+~~~
+DATABASE_URL=postgresql://localhost/hospital_db
+~~~
+
+Build or rebuild the database (tables plus demo data) at any time:
+
+~~~bash
+sh db/reset.sh
+~~~
+
+All demo accounts use the password `demo1234`: `admin@hms.local`, `john.smith@gmail.com`,
+`karen.doe@gmail.com`, `mark.hamil@example.com`, `anne.hathaway@example.com`.
+
+| File | What it is |
+|---|---|
+| `db/hospital_db.sql` | Tables, constraints, indexes, views. Change the schema here, through a pull request. |
+| `db/seed.sql` | Small demo data matching the tests. |
+| `db/reset.sh` | Drops and rebuilds `hospital_db` from the two files above. |
+| `db/seed_large.sql` | Optional: about 12,000 appointments for query timings. Run after `reset.sh`. |
+| `db/timings.sql` | `EXPLAIN ANALYZE` on the main queries, for the report. |
+
+### Troubleshooting
+
+- **`Password:` prompt or `password authentication failed`:** another PostgreSQL install
+  (from postgresql.org) is running. Use its `postgres` password in `DATABASE_URL`
+  (`postgresql://postgres:PASSWORD@localhost/hospital_db`), or stop it and use Homebrew's.
+- **`connection refused` / `No such file or directory`:** the server isn't running.
+  Run `brew services start postgresql@15`.
+- **`program "postgres" is needed by pg_ctl`:** a broken install. Run `brew reinstall postgresql@15`.
+- **`missing "=" after "change-me"`:** your terminal still has an old `DATABASE_URL`.
+  Open a new terminal (or run `unset DATABASE_URL`).
+- **Windows:** install PostgreSQL from postgresql.org, use the `postgres` password in
+  `DATABASE_URL`, and run `db/reset.sh` from Git Bash.
