@@ -1,5 +1,11 @@
+import subprocess
 import pytest
 from app import create_app
+
+@pytest.fixture(scope="session", autouse=True)
+def fresh_test_database():
+    """Rebuild hospital_test (schema + demo data) once, before any test runs."""
+    subprocess.run(["sh", "db/reset.sh", "hospital_test"], check=True, capture_output=True)
 
 @pytest.fixture
 def app():

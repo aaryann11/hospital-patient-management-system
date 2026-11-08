@@ -17,6 +17,7 @@ class DevelopmentConfig(Config):
 
 class TestingConfig(Config):
     TESTING = True
+    DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "postgresql://localhost/hospital_test")
     SECRET_KEY = "test-only"
     WTF_CSRF_ENABLED = True
 
