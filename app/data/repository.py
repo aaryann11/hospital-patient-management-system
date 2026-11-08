@@ -1,116 +1,170 @@
-from . import sample_data as sd
-from ..db import query_one
+from ..db import query_all, query_one
 
-def list_departments(include_archived = False):
-    # TODO(schema): SELECT * FROM departments WHERE is_archived = false ORDER BY department_name or whatever query to get all departments
 
-    rows = [d for d in sd.DEPARTMENTS if include_archived or not d["is_archived"]]
-    return [dict(d) for d in rows]
+# --------------------------------------------------------------------------
+# Departments
+# --------------------------------------------------------------------------
+_DEPARTMENT_SQL = """
+    SELECT dept_id AS department_id, dept_name AS department_name,
+           description, extension, phone_no, location, email,
+           opening_time, closing_time, head_doctor_id,
+           (deleted_at IS NOT NULL) AS is_archived, deleted_at AS archived_at
+    FROM departments
+"""
+
+def list_departments(include_archived=False):
+    return query_all(_DEPARTMENT_SQL + " WHERE %s OR deleted_at IS NULL ORDER BY dept_name",
+                     (include_archived,))
 
 def get_department(department_id):
-    # TODO(schema): SELECT * FROM departments WHERE department_id = %s or whatever query
+    return query_one(_DEPARTMENT_SQL + " WHERE dept_id = %s", (department_id,))
 
-    for d in sd.DEPARTMENTS:
-        if d["department_id"] == department_id:
-            return dict(d)
 
-    return None #TODO error 404 route
+# --------------------------------------------------------------------------
+# Doctors
+# --------------------------------------------------------------------------
+_DOCTOR_SQL = """
+    SELECT d.doctor_id, d.dept_id AS department_id, d.user_id,
+           d.first_name, d.last_name, d.specialization, d.email, d.phone,
+           d.qualification, d.biography, d.room_id,
+           dep.dept_name AS department_name, r.room_number,
+           (d.deleted_at IS NOT NULL) AS is_archived, d.deleted_at AS archived_at
+    FROM doctors d
+    JOIN departments dep ON dep.dept_id = d.dept_id
+    LEFT JOIN rooms r    ON r.room_id   = d.room_id
+"""
 
-def list_doctors(include_archived = False):
-    # TODO(schema): SELECT * FROM doctors WHERE is_archived = false ORDER BY doctor_name or whatever query to get all doctors
-    
-    rows = [d for d in sd.DOCTORS if include_archived or not d["is_archived"]]
-    return [dict(d) for d in rows]
+
+def list_doctors(include_archived=False):
+    return query_all(_DOCTOR_SQL + " WHERE %s OR d.deleted_at IS NULL ORDER BY d.last_name, d.first_name",
+                     (include_archived,))
 
 def get_doctor(doctor_id):
-    # TODO(schema): SELECT * FROM doctors WHERE doctor_id = %s or whatever query
+    return query_one(_DOCTOR_SQL + " WHERE d.doctor_id = %s", (doctor_id,))
 
-    for d in sd.DOCTORS:
-        if d["doctor_id"] == doctor_id:
-            return dict(d)
+# --------------------------------------------------------------------------
+# Patients
+# --------------------------------------------------------------------------
+_PATIENT_SQL = """
+    SELECT patient_id, user_id, first_name, last_name, dob, gender, blood_group,
+           contact, email, address, city, province_state, postal_code,
+           emergency_contact_name, emergency_contact_phone, allergies,
+           (deleted_at IS NOT NULL) AS is_archived, deleted_at AS archived_at
+    FROM patients
+"""
 
-    return None #TODO error 404 route
-
-def list_patients(include_archived = False):
-    # TODO(schema): SELECT * FROM patients WHERE is_archived = false ORDER BY patient_name or whatever query to get all patients
-    
-    rows = [d for d in sd.PATIENTS if include_archived or not d["is_archived"]]
-    return [dict(d) for d in rows]
+def list_patients(include_archived=False):
+    return query_all(_PATIENT_SQL + " WHERE %s OR deleted_at IS NULL ORDER BY last_name, first_name",
+                     (include_archived,))
 
 def get_patient(patient_id):
-    # TODO(schema): SELECT * FROM doctors WHERE doctor_id = %s or whatever query
+    return query_one(_PATIENT_SQL + " WHERE patient_id = %s", (patient_id,))
 
-    for d in sd.PATIENTS:
-        if d["patient_id"] == patient_id:
-            return dict(d)
+# --------------------------------------------------------------------------
+# Appointments
+# --------------------------------------------------------------------------
+_APPOINTMENT_SQL = """
+    SELECT a.appointment_id, a.patient_id, a.doctor_id, d.dept_id AS department_id,
+           a.appointment_date AS date, a.start_time AS time, a.end_time,
+           a.status, a.appointment_type, a.reason_for_visit,
+           p.first_name || ' ' || p.last_name           AS patient_name,
+           'Dr. ' || d.first_name || ' ' || d.last_name AS doctor_name,
+           dep.dept_name                                AS department_name
+    FROM appointments a
+    JOIN patients p      ON p.patient_id = a.patient_id
+    JOIN doctors d       ON d.doctor_id  = a.doctor_id
+    JOIN departments dep ON dep.dept_id  = d.dept_id
+    WHERE a.deleted_at IS NULL
+"""
 
-    return None #TODO error 404 route
+def list_appointments(doctor_id=None, patient_id=None):
+    # "%s IS NULL OR ..." means: if no doctor_id was given, don't filter by doctor.
+    return query_all(
+        _APPOINTMENT_SQL
+        + " AND (%s::int IS NULL OR a.doctor_id = %s)"
+        + " AND (%s::int IS NULL OR a.patient_id = %s)"
+        + " ORDER BY a.appointment_date, a.start_time",
+        (doctor_id, doctor_id, patient_id, patient_id),
+    )
 
-def list_appointments(doctor_id = None, patient_id = None):
-    # TODO(schema): SELECT * FROM patients WHERE doctor_id = sth AND patient_id = sth ORDER BY patient_name or whatever query to get all appointments
-    
-    rows = [
-        a for a in sd.APPOINTMENTS
-        if (doctor_id is None or a["doctor_id"] == doctor_id)
-        and (patient_id is None or a["patient_id"] == patient_id)
-    ]
-    rows.sort(key=lambda a: (a["date"], a["time"])) 
+def get_appointment(appointment_id):
+    return query_one(_APPOINTMENT_SQL + " AND a.appointment_id = %s", (appointment_id,))
 
-    result = []
-    for a in rows:
-        a = dict(a)
-        patient = get_patient(a["patient_id"])
-        doctor = get_doctor(a["doctor_id"])
-        department = get_department(a["department_id"])
-        a["patient_name"] = f"{patient['first_name']} {patient['last_name']}" if patient else "—"
-        a["doctor_name"] = f"Dr. {doctor['first_name']} {doctor['last_name']}" if doctor else "—"
-        a["department_name"] = department["department_name"] if department else "—"
-        result.append(a)
-    return result
-
+# --------------------------------------------------------------------------
+# Consultations and prescriptions
+# --------------------------------------------------------------------------
 def get_consultation_for_appointment(appointment_id):
-    # TODO(schema): SELECT * FROM consultations WHERE appointment_id = %s
-    for c in sd.CONSULTATIONS:
-        if c["appointment_id"] == appointment_id:
-            return dict(c)
-    return None
+    return query_one(
+        """SELECT consultation_id, appointment_id, consultation_date,
+                  symptoms, diagnosis, treatment_plan, notes AS doctor_notes,
+                  temperature_c, blood_pressure, heart_rate_bpm, weight_kg, height_cm,
+                  follow_up_date
+           FROM consultations WHERE appointment_id = %s""",
+        (appointment_id,),
+    )
 
+def _prescription_items(prescription_id):
+    return query_all(
+        """SELECT i.item_id, i.prescription_id, m.medicine_name, m.strength,
+                  i.dosage, i.frequency, i.duration_days,
+                  i.duration_days || ' days' AS duration, i.instructions
+           FROM prescription_items i
+           JOIN medicines m ON m.medicine_id = i.medicine_id
+           WHERE i.prescription_id = %s
+           ORDER BY i.item_id""",
+        (prescription_id,),
+    )
+
+# prescription -> consultation -> appointment -> doctor, so each prescription
+# knows its patient (for ownership checks), diagnosis and doctor.
+_PRESCRIPTION_SQL = """
+    SELECT rx.prescription_id, rx.consultation_id, rx.patient_id, rx.status,
+           rx.issue_date::timestamp AS issued_at, rx.notes,
+           c.diagnosis,
+           'Dr. ' || d.first_name || ' ' || d.last_name AS doctor_name
+    FROM prescriptions rx
+    JOIN consultations c ON c.consultation_id = rx.consultation_id
+    JOIN appointments a  ON a.appointment_id  = c.appointment_id
+    JOIN doctors d       ON d.doctor_id       = a.doctor_id
+"""
+
+def _with_items(prescription):
+    if prescription is not None:
+        prescription["items"] = _prescription_items(prescription["prescription_id"])
+    return prescription
 
 def get_prescription_for_consultation(consultation_id):
-    # TODO(schema): SELECT * FROM prescriptions WHERE consultation_id = %s
-    for p in sd.PRESCRIPTIONS:
-        if p["consultation_id"] == consultation_id:
-            p = dict(p)
-            p["items"] = [dict(i) for i in sd.PRESCRIPTION_ITEMS
-                          if i["prescription_id"] == p["prescription_id"]]
-            return p
-    return None
+    return _with_items(query_one(_PRESCRIPTION_SQL + " WHERE rx.consultation_id = %s", (consultation_id,)))
+
+def get_prescription(prescription_id):
+    return _with_items(query_one(_PRESCRIPTION_SQL + " WHERE rx.prescription_id = %s", (prescription_id,)))
+
+def list_prescriptions_for_patient(patient_id):
+    rows = query_all(_PRESCRIPTION_SQL + " WHERE rx.patient_id = %s ORDER BY rx.issue_date DESC",
+                     (patient_id,))
+    return [_with_items(rx) for rx in rows]
+
 
 def get_patient_history(patient_id):
-    #One entry per appointment, newest first
-    # TODO(schema): appointments LEFT JOIN consultations LEFT JOIN prescriptions WHERE patient_id = %s
+    """One entry per appointment, newest first."""
     timeline = []
-    for appt in list_appointments(patient_id=patient_id):
+    for appt in reversed(list_appointments(patient_id=patient_id)):
         consultation = get_consultation_for_appointment(appt["appointment_id"])
         prescription = None
         if consultation:
             prescription = get_prescription_for_consultation(consultation["consultation_id"])
         timeline.append({
             "appointment": appt,
-            "consultation": consultation,      # None if not seen yet
-            "prescription": prescription,      # None if nothing prescribed
+            "consultation": consultation,   # None if not seen yet
+            "prescription": prescription,   # None if nothing prescribed
         })
-    timeline.reverse()
     return timeline
 
-def list_users():
-    # TODO(schema): SELECT user_id, email, role, display_name, is_active FROM users ORDER BY role, email
-    users = [dict(u) for u in sd.USERS]
-    for u in users:
-        u.pop("password_hash", None)    # never send password hashes to a page
-    return sorted(users, key=lambda u: (u["role"], u["email"]))
-
-
+# --------------------------------------------------------------------------
+# Users (login)
+# --------------------------------------------------------------------------
+# One query shape for every user lookup. The role comes from roles; doctor_id and
+# patient_id come from whichever profile row points at this user.
 _USER_SQL = """
     SELECT u.user_id, u.email, u.password_hash, u.is_active,
            r.role_name AS role,
@@ -122,8 +176,14 @@ _USER_SQL = """
     JOIN roles r         ON r.role_id = u.role_id
     LEFT JOIN doctors d  ON d.user_id = u.user_id
     LEFT JOIN patients p ON p.user_id = u.user_id
-    WHERE u.deleted_at IS NULL 
+    WHERE u.deleted_at IS NULL
 """
+
+def list_users():
+    users = query_all(_USER_SQL + " ORDER BY r.role_name, u.email")
+    for u in users:
+        u.pop("password_hash", None)   # never send password hashes to a page
+    return users
 
 
 def get_user_by_id(user_id):
@@ -133,43 +193,3 @@ def get_user_by_id(user_id):
 def get_user_by_email(email):
     email = (email or "").strip()
     return query_one(_USER_SQL + " AND lower(u.email) = lower(%s)", (email,))
-
-
-def get_appointment(appointment_id):
-    # TODO(schema): SELECT ... FROM appointments JOIN patients ... JOIN doctors ... WHERE appointment_id = %s
-    # Reuses list_appointments() so the result has the same name keys (patient_name, doctor_name, ...)
-    for a in list_appointments():
-        if a["appointment_id"] == appointment_id:
-            return a
-    return None
-
-
-def get_prescription(prescription_id):
-    """One prescription with its items, plus who it belongs to.
-
-    patient_id is added so a route can check the prescription belongs
-    to the logged-in patient before showing it.
-    """
-    # TODO(schema): prescriptions JOIN consultations JOIN appointments WHERE prescription_id = %s
-    for p in sd.PRESCRIPTIONS:
-        if p["prescription_id"] == prescription_id:
-            p = dict(p)
-            p["items"] = [dict(i) for i in sd.PRESCRIPTION_ITEMS
-                          if i["prescription_id"] == prescription_id]
-            # follow the chain back: prescription -> consultation -> appointment
-            consultation = next((c for c in sd.CONSULTATIONS
-                                 if c["consultation_id"] == p["consultation_id"]), None)
-            appointment = get_appointment(consultation["appointment_id"]) if consultation else None
-            p["diagnosis"] = consultation["diagnosis"] if consultation else None
-            p["patient_id"] = appointment["patient_id"] if appointment else None
-            p["doctor_name"] = appointment["doctor_name"] if appointment else None
-            return p
-    return None
-
-
-def list_prescriptions_for_patient(patient_id):
-    # TODO(schema): prescriptions JOIN consultations JOIN appointments WHERE patient_id = %s ORDER BY issued_at DESC
-    # The history already finds every prescription for this patient, newest first
-    return [get_prescription(entry["prescription"]["prescription_id"])
-            for entry in get_patient_history(patient_id)
-            if entry["prescription"]]
