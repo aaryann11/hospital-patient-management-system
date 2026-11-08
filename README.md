@@ -219,6 +219,8 @@ sh db/reset.sh
 All demo accounts use the password `demo1234`: `admin@hms.local`, `john.smith@gmail.com`,
 `karen.doe@gmail.com`, `mark.hamil@example.com`, `anne.hathaway@example.com`.
 
+Tests use their own hospital_test database, which pytest rebuilds automatically.
+
 | File | What it is |
 |---|---|
 | `db/hospital_db.sql` | Tables, constraints, indexes, views. Change the schema here, through a pull request. |
