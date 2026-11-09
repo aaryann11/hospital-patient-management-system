@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "Add Doctor" if mode == "create" else "Edit Doctor" }}{% endblock %}
+{% block heading %}{{ "Add doctor" if mode == "create" else "Edit doctor" }}{% endblock %}
+{% block subheading %}Doctor details for the local prototype.{% endblock %}
+
+{% block content %}
+<style>
+    .doctor-form-page {
+        max-width: 720px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .doctor-form-panel {
+        padding: 1.5rem;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .doctor-form-notice {
+        margin: 0 0 1.5rem;
+        padding: 1rem;
+        border-left: 4px solid #b36b16;
+        color: #553b1e;
+        background: #fbf3e7;
+    }
+
+    .doctor-form-warning {
+        margin: 0 0 1rem;
+        padding: 0.85rem;
+        border-left: 4px solid #b36b16;
+        color: #553b1e;
+        background: #fbf3e7;
+    }
+
+    .doctor-form-fields {
+        display: grid;
+        gap: 1.1rem;
+    }
+
+    .doctor-form-field label {
+        display: block;
+        margin-bottom: 0.4rem;
+        color: #173b4d;
+        font-weight: 600;
+    }
+
+    .doctor-form-field input,
+    .doctor-form-field select {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 2.75rem;
+        padding: 0.55rem 0.7rem;
+        border: 1px solid #aebdc6;
+        background: #fff;
+        color: #173b4d;
+        font: inherit;
+    }
+
+    .doctor-form-hint {
+        margin: 0.35rem 0 0;
+        color: #52616b;
+        font-size: 0.9rem;
+    }
+
+    .doctor-form-submit {
+        min-height: 2.75rem;
+        margin-top: 1.25rem;
+        padding: 0.55rem 1rem;
+        border: 0;
+        background: #65747c;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: not-allowed;
+    }
+
+    .doctor-form-back {
+        display: inline-block;
+        margin-top: 1rem;
+        color: #176b67;
+        font-weight: 600;
+        text-underline-offset: 0.15em;
+    }
+</style>
+
+<section class="doctor-form-page" aria-label="Doctor form">
+    <div class="doctor-form-panel">
+        <p class="doctor-form-notice" role="status">
+            Saving is not available yet. Doctor records cannot be created or updated until backend integration is complete.
+        </p>
+        {% if department_notice %}
+        <p class="doctor-form-warning" role="status">{{ department_notice }}</p>
+        {% endif %}
+
+        <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="doctor-form-fields">
+                <div class="doctor-form-field">
+                    <label for="doctor-first-name">First name</label>
+                    <input id="doctor-first-name" name="first_name" type="text" value="{{ doctor.first_name if doctor else '' }}" required disabled>
+                    <p class="doctor-form-hint">Required.</p>
+                </div>
+                <div class="doctor-form-field">
+                    <label for="doctor-last-name">Last name</label>
+                    <input id="doctor-last-name" name="last_name" type="text" value="{{ doctor.last_name if doctor else '' }}" required disabled>
+                    <p class="doctor-form-hint">Required.</p>
+                </div>
+                <div class="doctor-form-field">
+                    <label for="doctor-department">Department</label>
+                    <select id="doctor-department" name="department_id" required disabled>
+                        <option value="">Select a department</option>
+                        {% if unavailable_department and doctor %}
+                        <option value="{{ doctor.department_id }}" selected>{{ unavailable_department }}</option>
+                        {% endif %}
+                        {% for department in departments %}
+                        <option value="{{ department.department_id }}" {% if doctor and doctor.department_id == department.department_id %}selected{% endif %}>
+                            {{ department.department_name }}
+                        </option>
+                        {% else %}
+                        <option value="" disabled>No active departments available</option>
+                        {% endfor %}
+                    </select>
+                    {% if unavailable_department %}
+                    <p class="doctor-form-hint">The current assignment is shown above and will not be changed by this form.</p>
+                    {% else %}
+                    <p class="doctor-form-hint">Required. Choose from active departments.</p>
+                    {% endif %}
+                </div>
+                <div class="doctor-form-field">
+                    <label for="doctor-specialization">Specialization</label>
+                    <input id="doctor-specialization" name="specialization" type="text" value="{{ doctor.specialization if doctor else '' }}" required disabled>
+                    <p class="doctor-form-hint">Required.</p>
+                </div>
+                <div class="doctor-form-field">
+                    <label for="doctor-email">Email</label>
+                    <input id="doctor-email" name="email" type="email" value="{{ doctor.email if doctor else '' }}" required disabled>
+                    <p class="doctor-form-hint">Required.</p>
+                </div>
+            </div>
+
+            <button class="doctor-form-submit" type="submit" disabled>
+                {{ "Create Doctor" if mode == "create" else "Save Changes" }}
+            </button>
+        </form>
+
+        <a class="doctor-form-back" href="{{ url_for('admin.doctors') }}">Back to Doctors</a>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Users{% endblock %}
+{% block heading %}Users{% endblock %}
+{% block subheading %}Sample accounts in the local development dataset.{% endblock %}
+
+{% block content %}
+<style>
+    .admin-users {
+        max-width: 960px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .user-table-wrap {
+        overflow-x: auto;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .user-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .user-table th,
+    .user-table td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid #d9e1e8;
+        vertical-align: middle;
+    }
+
+    .user-table th {
+        color: #173b4d;
+        background: #f2f6f7;
+        font-size: 0.9rem;
+    }
+
+    .user-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .user-role {
+        text-transform: capitalize;
+    }
+
+    .user-status {
+        display: inline-block;
+        min-width: 5.5rem;
+        padding: 0.25rem 0.5rem;
+        border-radius: 2px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-align: center;
+    }
+
+    .user-status-active {
+        color: #155b46;
+        background: #e6f4ee;
+    }
+
+    .user-status-inactive {
+        color: #6a3d2e;
+        background: #f7ece7;
+    }
+
+    .user-empty {
+        padding: 1.5rem;
+        color: #43515c;
+        text-align: center;
+    }
+</style>
+
+<section class="admin-users" aria-label="User accounts">
+    <div class="user-table-wrap">
+        <table class="user-table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Display name</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr>
+                    <td>{{ user.user_id }}</td>
+                    <td>{{ user.display_name }}</td>
+                    <td class="user-role">{{ user.role }}</td>
+                    <td>
+                        {% if user.is_active %}
+                        <span class="user-status user-status-active">Active</span>
+                        {% else %}
+                        <span class="user-status user-status-inactive">Inactive</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td class="user-empty" colspan="4">No user accounts found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

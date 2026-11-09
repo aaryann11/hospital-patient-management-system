@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Appointment Consultation{% endblock %}
+{% block heading %}Appointment consultation{% endblock %}
+{% block subheading %}Appointment details for {{ doctor_name }}.{% endblock %}
+
+{% block content %}
+<style>
+    .doctor-consultation {
+        max-width: 900px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .doctor-consultation-panel {
+        padding: 1.25rem;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .doctor-consultation-panel + .doctor-consultation-panel {
+        margin-top: 1.25rem;
+    }
+
+    .doctor-consultation-panel h2 {
+        margin: 0 0 1rem;
+        color: #173b4d;
+        font-size: 1.15rem;
+    }
+
+    .doctor-consultation-details {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: 1rem;
+        margin: 0;
+    }
+
+    .doctor-consultation-details div {
+        min-width: 0;
+    }
+
+    .doctor-consultation-details dt {
+        color: #43515c;
+        font-size: 0.9rem;
+    }
+
+    .doctor-consultation-details dd {
+        margin: 0.25rem 0 0;
+        color: #173b4d;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .doctor-consultation-note {
+        margin: 0;
+        white-space: pre-wrap;
+    }
+
+    .doctor-consultation-empty {
+        margin: 0;
+        padding: 1rem;
+        border-left: 4px solid #176b67;
+        color: #43515c;
+        background: #f2f6f7;
+    }
+</style>
+
+<section class="doctor-consultation" aria-label="Appointment and consultation details">
+    <div class="doctor-consultation-panel">
+        <h2>Appointment</h2>
+        <dl class="doctor-consultation-details">
+            <div>
+                <dt>Patient</dt>
+                <dd>{{ appointment.patient_name }}</dd>
+            </div>
+            <div>
+                <dt>Date</dt>
+                <dd>{{ appointment.date.strftime("%b %d, %Y") }}</dd>
+            </div>
+            <div>
+                <dt>Time</dt>
+                <dd>{{ appointment.time.strftime("%I:%M %p").lstrip("0") }}</dd>
+            </div>
+            <div>
+                <dt>Department</dt>
+                <dd>{{ appointment.department_name }}</dd>
+            </div>
+        </dl>
+    </div>
+
+    <div class="doctor-consultation-panel">
+        <h2>Consultation</h2>
+        {% if consultation is none %}
+        <p class="doctor-consultation-empty">No consultation recorded yet.</p>
+        {% else %}
+        <dl class="doctor-consultation-details">
+            {% if consultation.get("symptoms") %}
+            <div>
+                <dt>Symptoms</dt>
+                <dd>{{ consultation.symptoms }}</dd>
+            </div>
+            {% endif %}
+            {% if consultation.get("diagnosis") %}
+            <div>
+                <dt>Diagnosis</dt>
+                <dd>{{ consultation.diagnosis }}</dd>
+            </div>
+            {% endif %}
+        </dl>
+        {% if consultation.get("doctor_notes") %}
+        <div>
+            <h3>Doctor notes</h3>
+            <p class="doctor-consultation-note">{{ consultation.doctor_notes }}</p>
+        </div>
+        {% endif %}
+        {% if not consultation.get("symptoms") and not consultation.get("diagnosis") and not consultation.get("doctor_notes") %}
+        <p class="doctor-consultation-empty">No consultation details are available.</p>
+        {% endif %}
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

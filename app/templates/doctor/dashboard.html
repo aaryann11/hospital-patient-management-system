@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Doctor Dashboard{% endblock %}
+{% block heading %}Doctor dashboard{% endblock %}
+{% block subheading %}Welcome, {{ doctor_name }}. Here is your appointment overview.{% endblock %}
+
+{% block content %}
+<style>
+    .doctor-dashboard {
+        max-width: 1100px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .doctor-appointment-count {
+        margin: 0 0 1.5rem;
+        padding: 1.25rem;
+        border: 1px solid #d9e1e8;
+        border-left: 4px solid #176b67;
+        background: #fff;
+    }
+
+    .doctor-appointment-count-label {
+        margin: 0;
+        color: #43515c;
+        font-size: 0.95rem;
+    }
+
+    .doctor-appointment-count-value {
+        margin: 0.5rem 0 0;
+        color: #173b4d;
+        font-size: 2rem;
+        font-weight: 700;
+        line-height: 1.1;
+    }
+
+    .doctor-appointments-link {
+        display: inline-block;
+        margin-top: 0.75rem;
+        color: #176b67;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+    }
+
+    .doctor-appointments-link:focus-visible {
+        outline: 2px solid #176b67;
+        outline-offset: 3px;
+    }
+
+    .doctor-appointments-wrap {
+        overflow-x: auto;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .doctor-appointments {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .doctor-appointments th,
+    .doctor-appointments td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid #d9e1e8;
+        vertical-align: top;
+    }
+
+    .doctor-appointments th {
+        color: #173b4d;
+        background: #f2f6f7;
+        font-size: 0.9rem;
+    }
+
+    .doctor-appointments tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .doctor-empty {
+        padding: 1.5rem;
+        color: #43515c;
+        text-align: center;
+    }
+</style>
+
+<section class="doctor-dashboard" aria-label="Assigned appointment overview">
+    <div class="doctor-appointment-count">
+        <h2 class="doctor-appointment-count-label">Assigned appointments</h2>
+        <p class="doctor-appointment-count-value">{{ appointments|length }}</p>
+        <a class="doctor-appointments-link" href="{{ url_for('doctor.appointments') }}">View appointments</a>
+    </div>
+
+    <div class="doctor-appointments-wrap">
+        <table class="doctor-appointments">
+            <thead>
+                <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Time</th>
+                    <th scope="col">Patient</th>
+                    <th scope="col">Department</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if not has_doctor_profile %}
+                <tr>
+                    <td class="doctor-empty" colspan="4">No doctor profile is linked to this development user.</td>
+                </tr>
+                {% elif appointments %}
+                    {% for appointment in appointments %}
+                    <tr>
+                        <td>{{ appointment.date.strftime("%b %d, %Y") }}</td>
+                        <td>{{ appointment.time.strftime("%I:%M %p").lstrip("0") }}</td>
+                        <td>{{ appointment.patient_name }}</td>
+                        <td>{{ appointment.department_name }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                <tr>
+                    <td class="doctor-empty" colspan="4">No appointments are currently assigned to you.</td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

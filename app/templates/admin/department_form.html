@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "Add Department" if mode == "create" else "Edit Department" }}{% endblock %}
+{% block heading %}{{ "Add department" if mode == "create" else "Edit department" }}{% endblock %}
+{% block subheading %}Department details for the local prototype.{% endblock %}
+
+{% block content %}
+<style>
+    .department-form-page {
+        max-width: 720px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .department-form-panel {
+        padding: 1.5rem;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .department-form-notice {
+        margin: 0 0 1.5rem;
+        padding: 1rem;
+        border-left: 4px solid #b36b16;
+        color: #553b1e;
+        background: #fbf3e7;
+    }
+
+    .department-form-fields {
+        display: grid;
+        gap: 1.1rem;
+    }
+
+    .department-form-field label {
+        display: block;
+        margin-bottom: 0.4rem;
+        color: #173b4d;
+        font-weight: 600;
+    }
+
+    .department-form-field input {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 2.75rem;
+        padding: 0.55rem 0.7rem;
+        border: 1px solid #aebdc6;
+        background: #fff;
+        color: #173b4d;
+        font: inherit;
+    }
+
+    .department-form-hint {
+        margin: 0.35rem 0 0;
+        color: #52616b;
+        font-size: 0.9rem;
+    }
+
+    .department-form-submit {
+        min-height: 2.75rem;
+        margin-top: 1.25rem;
+        padding: 0.55rem 1rem;
+        border: 0;
+        background: #65747c;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: not-allowed;
+    }
+
+    .department-form-back {
+        display: inline-block;
+        margin-top: 1rem;
+        color: #176b67;
+        font-weight: 600;
+        text-underline-offset: 0.15em;
+    }
+</style>
+
+<section class="department-form-page" aria-label="Department form">
+    <div class="department-form-panel">
+        <p class="department-form-notice" role="status">
+            Saving is not available yet. Department records cannot be created or updated until backend integration is complete.
+        </p>
+
+        <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="department-form-fields">
+                <div class="department-form-field">
+                    <label for="department-name">Department name</label>
+                    <input
+                        id="department-name"
+                        name="department_name"
+                        type="text"
+                        value="{{ department.department_name if department else '' }}"
+                        required
+                        disabled
+                    >
+                    <p class="department-form-hint">Required.</p>
+                </div>
+                <div class="department-form-field">
+                    <label for="department-extension">Extension</label>
+                    <input
+                        id="department-extension"
+                        name="extension"
+                        type="text"
+                        value="{{ department.extension if department else '' }}"
+                        required
+                        disabled
+                    >
+                    <p class="department-form-hint">Required.</p>
+                </div>
+            </div>
+            <button class="department-form-submit" type="submit" disabled>
+                {{ "Create Department" if mode == "create" else "Save Changes" }}
+            </button>
+        </form>
+
+        <a class="department-form-back" href="{{ url_for('admin.departments') }}">Back to Departments</a>
+    </div>
+</section>
+{% endblock %}

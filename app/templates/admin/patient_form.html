@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "Add Patient" if mode == "create" else "Edit Patient" }}{% endblock %}
+{% block heading %}{{ "Add patient" if mode == "create" else "Edit patient" }}{% endblock %}
+{% block subheading %}Patient details for the local prototype.{% endblock %}
+
+{% block content %}
+<style>
+    .patient-form-page {
+        max-width: 720px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .patient-form-panel {
+        padding: 1.5rem;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .patient-form-notice {
+        margin: 0 0 1.5rem;
+        padding: 1rem;
+        border-left: 4px solid #b36b16;
+        color: #553b1e;
+        background: #fbf3e7;
+    }
+
+    .patient-form-fields {
+        display: grid;
+        gap: 1.1rem;
+    }
+
+    .patient-form-field label {
+        display: block;
+        margin-bottom: 0.4rem;
+        color: #173b4d;
+        font-weight: 600;
+    }
+
+    .patient-form-field input {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 2.75rem;
+        padding: 0.55rem 0.7rem;
+        border: 1px solid #aebdc6;
+        background: #fff;
+        color: #173b4d;
+        font: inherit;
+    }
+
+    .patient-form-hint {
+        margin: 0.35rem 0 0;
+        color: #52616b;
+        font-size: 0.9rem;
+    }
+
+    .patient-form-submit {
+        min-height: 2.75rem;
+        margin-top: 1.25rem;
+        padding: 0.55rem 1rem;
+        border: 0;
+        background: #65747c;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: not-allowed;
+    }
+
+    .patient-form-back {
+        display: inline-block;
+        margin-top: 1rem;
+        color: #176b67;
+        font-weight: 600;
+        text-underline-offset: 0.15em;
+    }
+</style>
+
+<section class="patient-form-page" aria-label="Patient form">
+    <div class="patient-form-panel">
+        <p class="patient-form-notice" role="status">
+            Saving is not available yet. Patient records cannot be created or updated until backend integration is complete.
+        </p>
+
+        <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="patient-form-fields">
+                <div class="patient-form-field">
+                    <label for="patient-first-name">First name</label>
+                    <input id="patient-first-name" name="first_name" type="text" value="{{ patient.first_name if patient else '' }}" required disabled>
+                    <p class="patient-form-hint">Required.</p>
+                </div>
+                <div class="patient-form-field">
+                    <label for="patient-last-name">Last name</label>
+                    <input id="patient-last-name" name="last_name" type="text" value="{{ patient.last_name if patient else '' }}" required disabled>
+                    <p class="patient-form-hint">Required.</p>
+                </div>
+                <div class="patient-form-field">
+                    <label for="patient-dob">Date of birth</label>
+                    <input id="patient-dob" name="dob" type="date" value="{{ dob_value }}" required disabled>
+                    <p class="patient-form-hint">Required.</p>
+                </div>
+                <div class="patient-form-field">
+                    <label for="patient-gender">Gender</label>
+                    <input id="patient-gender" name="gender" type="text" value="{{ patient.gender if patient else '' }}" required disabled>
+                    <p class="patient-form-hint">Required.</p>
+                </div>
+                <div class="patient-form-field">
+                    <label for="patient-contact">Contact number</label>
+                    <input id="patient-contact" name="contact" type="tel" value="{{ patient.contact if patient else '' }}" required disabled>
+                    <p class="patient-form-hint">Required.</p>
+                </div>
+            </div>
+
+            <button class="patient-form-submit" type="submit" disabled>
+                {{ "Create Patient" if mode == "create" else "Save Changes" }}
+            </button>
+        </form>
+
+        <a class="patient-form-back" href="{{ url_for('admin.patients') }}">Back to Patients</a>
+    </div>
+</section>
+{% endblock %}

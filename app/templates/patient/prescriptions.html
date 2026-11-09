@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}My Prescriptions{% endblock %}
+{% block heading %}My prescriptions{% endblock %}
+{% block subheading %}
+    {% if patient %}Prescription summary for {{ patient.first_name }} {{ patient.last_name }}.{% else %}Your patient profile is not available.{% endif %}
+{% endblock %}
+
+{% block content %}
+<style>
+    .patient-prescriptions {
+        max-width: 1000px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .patient-prescriptions-table-wrap {
+        overflow-x: auto;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .patient-prescriptions-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .patient-prescriptions-table th,
+    .patient-prescriptions-table td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid #d9e1e8;
+        vertical-align: top;
+    }
+
+    .patient-prescriptions-table th {
+        color: #173b4d;
+        background: #f2f6f7;
+        font-size: 0.9rem;
+    }
+
+    .patient-prescriptions-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .patient-prescriptions-message {
+        padding: 1.25rem;
+        border-left: 4px solid #176b67;
+        color: #43515c;
+        background: #f2f6f7;
+    }
+
+    .patient-prescription-link {
+        color: #176b67;
+        font-weight: 600;
+        text-underline-offset: 0.15em;
+    }
+</style>
+
+<section class="patient-prescriptions" aria-label="Your prescriptions">
+    {% if not patient %}
+    <p class="patient-prescriptions-message">We could not find an active patient profile linked to your account.</p>
+    {% elif prescriptions %}
+    <div class="patient-prescriptions-table-wrap">
+        <table class="patient-prescriptions-table">
+            <thead>
+                <tr>
+                    <th scope="col">Prescription ID</th>
+                    <th scope="col">Issued</th>
+                    <th scope="col">Doctor</th>
+                    <th scope="col">Diagnosis</th>
+                    <th scope="col">Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for prescription in prescriptions %}
+                <tr>
+                    <td>{{ prescription.prescription_id }}</td>
+                    <td>
+                        {% if prescription.get("issued_at") %}
+                        {{ prescription.issued_at.strftime("%b %d, %Y") }}
+                        {% else %}
+                        <span aria-label="Not available">&mdash;</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ prescription.get("doctor_name") or "Not available" }}</td>
+                    <td>{{ prescription.get("diagnosis") or "Not recorded" }}</td>
+                    <td><a class="patient-prescription-link" href="{{ url_for('patient.prescription_detail', id=prescription.prescription_id) }}">View Details</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="patient-prescriptions-message">No prescriptions are currently available.</p>
+    {% endif %}
+</section>
+{% endblock %}

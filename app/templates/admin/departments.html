@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Departments{% endblock %}
+{% block heading %}Departments{% endblock %}
+{% block subheading %}Active departments in the hospital.{% endblock %}
+
+{% block content %}
+<style>
+    .admin-departments {
+        max-width: 960px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .department-table-wrap {
+        overflow-x: auto;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .department-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .department-table th,
+    .department-table td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid #d9e1e8;
+    }
+
+    .department-table th {
+        color: #173b4d;
+        background: #f2f6f7;
+        font-size: 0.9rem;
+    }
+
+    .department-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .department-empty {
+        padding: 1.5rem;
+        color: #43515c;
+        text-align: center;
+    }
+
+    .department-add-link,
+    .department-edit-link {
+        color: #176b67;
+        font-weight: 600;
+        text-underline-offset: 0.15em;
+    }
+
+    .department-add-link {
+        display: inline-block;
+        margin-bottom: 1rem;
+    }
+</style>
+
+<section class="admin-departments" aria-label="Department list">
+    <a class="department-add-link" href="{{ url_for('admin.department_new') }}">Add Department</a>
+    <div class="department-table-wrap">
+        <table class="department-table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Department</th>
+                    <th scope="col">Extension</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for department in departments %}
+                <tr>
+                    <td>{{ department.department_id }}</td>
+                    <td>{{ department.department_name }}</td>
+                    <td>{{ department.extension }}</td>
+                    <td><a class="department-edit-link" href="{{ url_for('admin.department_edit', id=department.department_id) }}">Edit</a></td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td class="department-empty" colspan="4">No active departments found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

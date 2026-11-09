@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}Patient Dashboard{% endblock %}
+{% block heading %}Patient dashboard{% endblock %}
+{% block subheading %}
+    {% if patient %}Welcome, {{ patient.first_name }} {{ patient.last_name }}. Here is your appointment overview.{% else %}Your patient profile is not available.{% endif %}
+{% endblock %}
+
+{% block content %}
+<style>
+    .patient-dashboard {
+        max-width: 1100px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    .patient-appointment-count {
+        margin: 0 0 1.5rem;
+        padding: 1.25rem;
+        border: 1px solid #d9e1e8;
+        border-left: 4px solid #176b67;
+        background: #fff;
+    }
+
+    .patient-appointment-count-label {
+        margin: 0;
+        color: #43515c;
+        font-size: 0.95rem;
+    }
+
+    .patient-appointment-count-value {
+        margin: 0.5rem 0 0;
+        color: #173b4d;
+        font-size: 2rem;
+        font-weight: 700;
+        line-height: 1.1;
+    }
+
+    .patient-appointments-link {
+        display: inline-block;
+        margin-top: 0.75rem;
+        color: #176b67;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+    }
+
+    .patient-appointments-link:focus-visible {
+        outline: 2px solid #176b67;
+        outline-offset: 3px;
+    }
+
+    .patient-prescriptions-link {
+        display: inline-block;
+        margin-top: 0.75rem;
+        color: #176b67;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+    }
+
+    .patient-prescriptions-link:focus-visible {
+        outline: 2px solid #176b67;
+        outline-offset: 3px;
+    }
+
+    .patient-history-link {
+        display: inline-block;
+        margin-top: 0.75rem;
+        color: #176b67;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+    }
+
+    .patient-history-link:focus-visible {
+        outline: 2px solid #176b67;
+        outline-offset: 3px;
+    }
+
+    .patient-appointments-wrap {
+        overflow-x: auto;
+        border: 1px solid #d9e1e8;
+        background: #fff;
+    }
+
+    .patient-appointments {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .patient-appointments th,
+    .patient-appointments td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid #d9e1e8;
+        vertical-align: top;
+    }
+
+    .patient-appointments th {
+        color: #173b4d;
+        background: #f2f6f7;
+        font-size: 0.9rem;
+    }
+
+    .patient-appointments tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .patient-dashboard-message {
+        padding: 1.25rem;
+        border-left: 4px solid #176b67;
+        color: #43515c;
+        background: #f2f6f7;
+    }
+</style>
+
+<section class="patient-dashboard" aria-label="Patient appointment overview">
+    {% if not patient %}
+    <p class="patient-dashboard-message">We could not find an active patient profile linked to your account.</p>
+    {% else %}
+    <div class="patient-appointment-count">
+        <h2 class="patient-appointment-count-label">Your appointments</h2>
+        <p class="patient-appointment-count-value">{{ appointments|length }}</p>
+        <a class="patient-appointments-link" href="{{ url_for('patient.appointments') }}">View appointments</a>
+        <a class="patient-prescriptions-link" href="{{ url_for('patient.prescriptions') }}">View prescriptions</a>
+        <a class="patient-history-link" href="{{ url_for('patient.history') }}">Visit history</a>
+    </div>
+
+    <div class="patient-appointments-wrap">
+        <table class="patient-appointments">
+            <thead>
+                <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Time</th>
+                    <th scope="col">Doctor</th>
+                    <th scope="col">Department</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for appointment in appointments %}
+                <tr>
+                    <td>{{ appointment.date.strftime("%b %d, %Y") }}</td>
+                    <td>{{ appointment.time.strftime("%I:%M %p").lstrip("0") }}</td>
+                    <td>{{ appointment.doctor_name }}</td>
+                    <td>{{ appointment.department_name }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td class="patient-dashboard-message" colspan="4">You have no appointments currently scheduled.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
