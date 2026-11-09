@@ -50,14 +50,11 @@ def test_logout_only_accepts_post(client):
     assert client.get("/doctor/").status_code == 302      # logged out -> back to login
 
 
-
-@pytest.mark.skip(reason="needs feature/role-pages")
 def test_doctor_cannot_open_another_doctors_appointment(client):
     login(client, *OTHER_DOCTOR)                           # Karen Doe = doctor 2
-    assert client.get("/doctor/appointments/1/consultation").status_code == 403   # appointment 1 is John Smith's
+    assert client.get("/doctor/appointments/1/consultation").status_code == 404   # appointment 1 is John Smith's
 
 
-@pytest.mark.skip(reason="needs feature/role-pages")
 def test_patient_cannot_open_another_patients_prescription(client):
     login(client, *OTHER_PATIENT)                          # Anne Hathaway = patient 2
     assert client.get("/patient/prescriptions/1").status_code == 404   # prescription 1 is Mark's
