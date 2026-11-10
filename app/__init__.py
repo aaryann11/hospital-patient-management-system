@@ -1,5 +1,5 @@
 import os
-from flask import Flask
+from flask import Flask, g, url_for
 from config import config_by_name
 from .extensions import csrf
 from . import db
@@ -17,8 +17,16 @@ def create_app(config_name=None):
     db.init_app(app)
     from .security import load_current_user
     app.before_request(load_current_user)
+    app.context_processor(home_link)
     register_blueprints(app)
     return app
+
+def home_link():
+    user = g.get("user")
+    role = user["role"] if user else None
+    if role in ("admin", "doctor", "patient"):
+        return {"home_url": url_for(f"{role}.dashboard"), "home_label": "Dashboard"}
+    return {"home_url": url_for("public.index"), "home_label": "Home"}
 
 def register_blueprints(app):
     from .routes.public import bp as public_bp
