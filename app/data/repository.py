@@ -1,5 +1,6 @@
-from ..db import query_all, query_one
+import psycopg
 
+from ..db import get_db, query_all, query_one
 
 # --------------------------------------------------------------------------
 # Departments
@@ -102,6 +103,65 @@ def get_consultation_for_appointment(appointment_id):
            FROM consultations WHERE appointment_id = %s""",
         (appointment_id,),
     )
+
+#Consultation creation and management logic
+
+class ConsultationExistsError(Exception):
+    """This appointment already has a consultation (Only one per appointment)."""
+
+def list_medicines():
+    return query_all(
+        """SELECT medicine_id, medicine_name, generic_name, form, strength
+           FROM medicines WHERE is_active ORDER BY medicine_name, strength"""
+    )
+
+def save_consultation(appointment_id, consultation, items):
+    """Save a consultation, its prescription and every item, and mark the appointment
+    completed, all in ONE transaction: either everything is saved or nothing is.
+
+    consultation: dict with symptoms, diagnosis, treatment_plan, notes.
+    items: list of dicts with medicine_id, dosage, frequency, duration_days, instructions
+           (an empty list means no prescription).
+    Returns the new consultation_id.
+    """
+    db = get_db()
+    try:
+        with db.cursor() as cur:
+            cur.execute(
+                """INSERT INTO consultations (appointment_id, symptoms, diagnosis, treatment_plan, notes)
+                   VALUES (%s, %s, %s, %s, %s) RETURNING consultation_id""",
+                   (appointment_id, consultation["symptoms"], consultation["diagnosis"],
+                    consultation["treatment_plan"], consultation["notes"])
+            )
+            consultation_id = cur.fetchone()["consultation_id"]
+            if items:
+                cur.execute(
+                    """INSERT INTO prescriptions (consultation_id, patient_id)
+                       SELECT %s, patient_id FROM appointments WHERE appointment_id = %s
+                       RETURNING prescription_id""",
+                       (consultation_id, appointment_id)
+                )
+                prescription_id = cur.fetchone()["prescription_id"]
+                for item in items:
+                    cur.execute(
+                        """INSERT INTO prescription_items
+                           (prescription_id, medicine_id, dosage, frequency, duration_days, instructions)
+                           VALUES (%s, %s, %s, %s, %s, %s)""",
+                        (prescription_id, item["medicine_id"], item["dosage"], item["frequency"],
+                         item["duration_days"], item["instructions"]),
+                    )
+            cur.execute("UPDATE appointments SET status = 'completed' WHERE appointment_id = %s",
+            (appointment_id,))
+        db.commit()
+    except psycopg.errors.UniqueViolation:
+        db.rollback()
+        raise ConsultationExistsError("A consultation was already recorded for this appointment.")
+    except Exception:
+        db.rollback()
+        raise
+    return consultation_id
+
+
 
 def _prescription_items(prescription_id):
     return query_all(
