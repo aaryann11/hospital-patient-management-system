@@ -1,6 +1,8 @@
-from flask import Blueprint, abort, render_template
+from datetime import date
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from ..data import repository
 from ..security import role_required
+from ..booking import SLOT_TIMES, parse_booking_form
 
 bp = Blueprint("admin",__name__)
 
@@ -170,3 +172,60 @@ def archive():
         doctors=archived_doctors,
         patients=archived_patients,
     )
+
+# --- Booking (Senuri) ------------------------------------------------------
+
+def _to_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+@bp.route("/appointments")
+def appointments():
+    return render_template("admin/appointments.html",
+                           appointments=repository.list_appointments(),
+                           today=date.today())
+
+
+@bp.route("/appointments/new", methods=["GET", "POST"])
+def book_appointment():
+    errors = {}
+
+    if request.method == "POST":
+        patient_id = _to_int(request.form.get("patient_id"))  # admins choose the patient
+        booking, errors = parse_booking_form(request.form, patient_id)
+        if booking:
+            try:
+                repository.create_appointment(
+                    **booking, booked_by_user_id=g.user["user_id"])
+            except repository.SlotTakenError as error:
+                errors["time"] = str(error)
+            else:
+                flash("Appointment booked.", "success")
+                return redirect(url_for("admin.appointments"))
+
+    page = render_template(
+        "shared/book_appointment.html",
+        patients=repository.list_patients(),
+        doctors=repository.list_doctors(),
+        slot_times=SLOT_TIMES,
+        form=request.form,
+        errors=errors,
+        min_date=date.today().isoformat(),
+        back_url=url_for("admin.appointments"),
+    )
+    return page, (400 if errors else 200)
+
+
+@bp.route("/appointments/<int:appointment_id>/cancel", methods=["POST"])
+def cancel_appointment(appointment_id):
+    if repository.get_appointment(appointment_id) is None:
+        abort(404)
+
+    if repository.cancel_appointment(appointment_id, "Cancelled by admin"):
+        flash("Appointment cancelled.", "success")
+    else:
+        flash("That appointment can no longer be cancelled.", "warning")
+    return redirect(url_for("admin.appointments"))

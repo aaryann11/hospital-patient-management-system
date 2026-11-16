@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Appointments{% endblock %}
+{% block heading %}Appointments{% endblock %}
+{% block subheading %}Every appointment, oldest first. Cancelled appointments free their time slot.{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+
+    <p>
+      <a href="{{ url_for('admin.book_appointment') }}" class="btn btn-primary">Book an appointment</a>
+    </p>
+
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Patient</th>
+            <th>Doctor</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for appointment in appointments %}
+            <tr>
+              <td>{{ appointment.appointment_id }}</td>
+              <td>{{ appointment.date.strftime("%b %d, %Y") }}</td>
+              <td>{{ appointment.time.strftime("%I:%M %p").lstrip("0") }}</td>
+              <td>{{ appointment.patient_name }}</td>
+              <td>{{ appointment.doctor_name }}</td>
+              <td>{{ appointment.status|replace("_", " ")|capitalize }}</td>
+              <td>
+                {% if appointment.status in ("scheduled", "confirmed") and appointment.date >= today %}
+                  <form method="post"
+                        action="{{ url_for('admin.cancel_appointment', appointment_id=appointment.appointment_id) }}"
+                        onsubmit="return confirm('Cancel this appointment?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="7">No appointments yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</section>
+{% endblock %}

@@ -1,4 +1,5 @@
-from ..db import query_all, query_one
+import psycopg
+from ..db import get_db, query_all, query_one
 
 
 # --------------------------------------------------------------------------
@@ -193,3 +194,76 @@ def get_user_by_id(user_id):
 def get_user_by_email(email):
     email = (email or "").strip()
     return query_one(_USER_SQL + " AND lower(u.email) = lower(%s)", (email,))
+
+
+# --------------------------------------------------------------------------
+# Booking (Senuri)
+# --------------------------------------------------------------------------
+class SlotTakenError(Exception):
+    """The doctor already has an appointment that overlaps this time."""
+
+
+def create_appointment(patient_id, doctor_id, date, start_time, end_time,
+                       reason, booked_by_user_id):
+    """Book an appointment and return its new ID. Raises SlotTakenError if
+    the time is taken."""
+    db = get_db()
+    try:
+        with db.cursor() as cur:
+            cur.execute(
+                """INSERT INTO appointments (patient_id, doctor_id,
+                                             appointment_date, start_time,
+                                             end_time, reason_for_visit,
+                                             booked_by_user_id)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s)
+                   RETURNING appointment_id""",
+                (patient_id, doctor_id, date, start_time, end_time, reason,
+                 booked_by_user_id),
+            )
+            appointment_id = cur.fetchone()["appointment_id"]
+        db.commit()
+    except psycopg.errors.ExclusionViolation:
+        # The no_doctor_overlap constraint in the schema refused it.
+        db.rollback()
+        raise SlotTakenError("That time is already taken. Please choose another.")
+    return appointment_id
+
+
+def cancel_appointment(appointment_id, reason):
+    """Cancel an upcoming appointment. Returns False if it is past, finished
+    or already cancelled."""
+    db = get_db()
+    with db.cursor() as cur:
+        cur.execute(
+            """UPDATE appointments
+               SET status = 'cancelled', cancel_reason = %s
+               WHERE appointment_id = %s
+                 AND status IN ('scheduled', 'confirmed')
+                 AND appointment_date >= CURRENT_DATE
+               RETURNING appointment_id""",
+            (reason, appointment_id),
+        )
+        changed = cur.fetchone() is not None
+    db.commit()
+    return changed
+
+
+APPOINTMENT_STATUSES = ("scheduled", "confirmed", "checked_in", "in_progress",
+                        "completed", "cancelled", "no_show")
+
+
+def update_appointment_status(appointment_id, status):
+    """Set an appointment's status (for example 'completed' after a
+    consultation)."""
+    if status not in APPOINTMENT_STATUSES:
+        raise ValueError(f"Unknown status: {status}")
+    db = get_db()
+    with db.cursor() as cur:
+        cur.execute(
+            "UPDATE appointments SET status = %s "
+            "WHERE appointment_id = %s RETURNING appointment_id",
+            (status, appointment_id),
+        )
+        changed = cur.fetchone() is not None
+    db.commit()
+    return changed
