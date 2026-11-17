@@ -1,5 +1,5 @@
-from ..db import query_all, query_one
-
+import psycopg
+from ..db import get_db, query_all, query_one
 
 # --------------------------------------------------------------------------
 # Departments
@@ -161,6 +161,92 @@ def get_patient_history(patient_id):
     return timeline
 
 # --------------------------------------------------------------------------
+# User accounts (Aarshi)
+# --------------------------------------------------------------------------
+class DuplicateEmailError(Exception):
+    """Another account already uses this email."""
+
+
+class AccountLinkError(Exception):
+    """The doctor or patient already has an account, or doesn't exist."""
+
+
+def _free_username(cur, email):
+    """The users table needs a unique username: the part of the email before
+    @, plus a number if taken."""
+    base = email.split("@")[0][:40] or "user"
+    candidate, number = base, 1
+    while True:
+        cur.execute("SELECT 1 FROM users WHERE username = %s", (candidate,))
+        if cur.fetchone() is None:
+            return candidate
+        number += 1
+        candidate = f"{base}{number}"
+
+
+def create_user(email, password_hash, role, doctor_id=None, patient_id=None):
+    """Create a login account and link it to its doctor or patient, all in
+    one transaction.
+
+    Returns the new user_id. Raises DuplicateEmailError or AccountLinkError.
+    """
+    db = get_db()
+    try:
+        with db.cursor() as cur:
+            username = _free_username(cur, email)
+            cur.execute(
+                """INSERT INTO users (role_id, username, email, password_hash)
+                   SELECT role_id, %s, %s, %s FROM roles WHERE role_name = %s
+                   RETURNING user_id""",
+                (username, email, password_hash, role),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError(f"Unknown role: {role}")
+            user_id = row["user_id"]
+
+            if role == "doctor":
+                cur.execute(
+                    """UPDATE doctors SET user_id = %s
+                       WHERE doctor_id = %s AND user_id IS NULL AND deleted_at IS NULL
+                       RETURNING doctor_id""",
+                    (user_id, doctor_id),
+                )
+                if cur.fetchone() is None:
+                    raise AccountLinkError("That doctor already has an account. Choose another.")
+            elif role == "patient":
+                cur.execute(
+                    """UPDATE patients SET user_id = %s
+                       WHERE patient_id = %s AND user_id IS NULL AND deleted_at IS NULL
+                       RETURNING patient_id""",
+                    (user_id, patient_id),
+                )
+                if cur.fetchone() is None:
+                    raise AccountLinkError("That patient already has an account. Choose another.")
+        db.commit()
+    except psycopg.errors.UniqueViolation:
+        db.rollback()
+        raise DuplicateEmailError("An account with this email already exists.")
+    except (AccountLinkError, ValueError):
+        db.rollback()  # undo the half-made account too
+        raise
+    return user_id
+
+
+def set_user_active(user_id, active):
+    """Enable or disable an account. Returns False if there's no such user."""
+    db = get_db()
+    with db.cursor() as cur:
+        cur.execute(
+            "UPDATE users SET is_active = %s WHERE user_id = %s AND deleted_at IS NULL RETURNING user_id",
+            (active, user_id),
+        )
+        changed = cur.fetchone() is not None
+    db.commit()
+    return changed
+
+
+#--------------------------------------------------------------------------
 # Users (login)
 # --------------------------------------------------------------------------
 # One query shape for every user lookup. The role comes from roles; doctor_id and
