@@ -61,12 +61,13 @@ class RepositoryWriteTests(unittest.TestCase):
             (repository.create_patient, (patient_data,)),
             (repository.update_patient, (31, patient_data)),
         )
+        app = create_app("testing")
         for operation, arguments in cases:
             with self.subTest(operation=operation.__name__):
                 connection = MagicMock()
                 cursor = connection.cursor.return_value.__enter__.return_value
                 cursor.fetchone.return_value = {"id": 71}
-                with patch.object(repository, "get_db", return_value=connection):
+                with patch.object(repository, "get_db", return_value=connection), app.app_context():
                     self.assertEqual(operation(*arguments), 71)
                 sql, params = cursor.execute.call_args.args
                 self.assertIn("%s", sql)
