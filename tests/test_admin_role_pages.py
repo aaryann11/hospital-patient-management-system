@@ -50,13 +50,14 @@ def admin_records(monkeypatch):
         ],
         "doctors": [
             {"doctor_id": 21, "first_name": "Avery", "last_name": "Test", "department_id": 11,
-             "specialization": "Cardiology", "email": "doctor@example.invalid", "is_archived": False},
+             "specialization": "Cardiology", "email": "doctor@example.invalid", "dob": date(1980, 1, 2),
+             "license_number": "TEST-21", "is_archived": False},
             {"doctor_id": 22, "first_name": "Archived", "last_name": "Doctor", "department_id": 12,
              "specialization": "Testing", "email": "archived@example.invalid", "is_archived": True},
         ],
         "patients": [
             {"patient_id": 31, "first_name": "Morgan", "last_name": "Test", "dob": date(1980, 3, 5),
-             "gender": "X", "contact": "5550001234", "is_archived": False},
+             "gender": "other", "contact": "5550001234", "is_archived": False},
             {"patient_id": 32, "first_name": "Archived", "last_name": "Patient", "dob": date(1970, 1, 1),
              "gender": "F", "contact": "5550009999", "is_archived": True},
         ],
@@ -125,20 +126,20 @@ def test_listing_links_to_create_and_edit(session_as, admin_records, path, edit_
 @pytest.mark.parametrize("path", [
     "/admin/departments/new", "/admin/doctors/new", "/admin/patients/new",
 ])
-def test_create_forms_are_read_only(session_as, admin_records, path):
+def test_create_forms_are_ready_to_save(session_as, admin_records, path):
     response = session_as("admin").get(path)
     assert response.status_code == 200
-    assert b"Saving is not available yet" in response.data
+    assert b"Saving is not available yet" not in response.data
     fields = FormFields()
     fields.feed(response.get_data(as_text=True))
     assert "csrf_token" in fields.inputs
-    assert any("disabled" in button for button in fields.buttons if button.get("type") == "submit")
+    assert any("disabled" not in button for button in fields.buttons if button.get("type") == "submit")
 
 
 @pytest.mark.parametrize("path,values", [
     ("/admin/departments/11/edit", {"department_name": "Test Cardiology", "extension": "101"}),
-    ("/admin/doctors/21/edit", {"first_name": "Avery", "last_name": "Test", "specialization": "Cardiology", "email": "doctor@example.invalid"}),
-    ("/admin/patients/31/edit", {"first_name": "Morgan", "last_name": "Test", "dob": "1980-03-05", "gender": "X", "contact": "5550001234"}),
+    ("/admin/doctors/21/edit", {"first_name": "Avery", "last_name": "Test", "specialization": "Cardiology", "email": "doctor@example.invalid", "dob": "1980-01-02", "license_number": "TEST-21"}),
+    ("/admin/patients/31/edit", {"first_name": "Morgan", "last_name": "Test", "dob": "1980-03-05", "contact": "5550001234"}),
 ])
 def test_edit_forms_prefill_existing_records(session_as, admin_records, path, values):
     response = session_as("admin").get(path)
@@ -147,9 +148,11 @@ def test_edit_forms_prefill_existing_records(session_as, admin_records, path, va
     fields.feed(response.get_data(as_text=True))
     for name, value in values.items():
         assert fields.inputs[name]["value"] == value
-    assert "disabled" in fields.inputs[next(iter(values))]
+    assert "disabled" not in fields.inputs[next(iter(values))]
     if path == "/admin/doctors/21/edit":
         assert any(option.get("value") == "11" and "selected" in option for option in fields.options)
+    if path == "/admin/patients/31/edit":
+        assert any(option.get("value") == "other" and "selected" in option for option in fields.options)
 
 
 @pytest.mark.parametrize("path", [
@@ -179,10 +182,12 @@ def test_admin_routes_redirect_anonymous_users(client, admin_records, path):
     "/admin/doctors/new", "/admin/doctors/21/edit",
     "/admin/patients/new", "/admin/patients/31/edit",
 ])
-def test_forms_reject_posts_and_do_not_change_records(app, session_as, admin_records, path):
+def test_invalid_posts_show_errors_and_do_not_change_records(app, session_as, admin_records, path):
     app.config["WTF_CSRF_ENABLED"] = False
     original = deepcopy(admin_records)
     client = session_as("admin")
     assert client.get(path).status_code == 200
-    assert client.post(path, data={"first_name": "Changed"}).status_code == 405
+    response = client.post(path, data={"first_name": "Changed"})
+    assert response.status_code == 400
+    assert b"is required." in response.data
     assert admin_records == original
