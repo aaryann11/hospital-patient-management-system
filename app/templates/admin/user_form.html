@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Create Account{% endblock %}
+{% block heading %}Create an account{% endblock %}
+{% block subheading %}Give a doctor, patient or admin a login. Doctor and patient accounts are linked to their record.{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="container" style="max-width: 640px;">
+    {% if errors %}
+      <div class="alert alert-danger">Please fix the highlighted fields.</div>
+    {% endif %}
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="mb-3">
+        <label for="email" class="form-label">Email (used to log in)</label>
+        <input id="email" name="email" type="email" maxlength="150" value="{{ form.get('email', '') }}"
+               class="form-control {% if errors.email %}is-invalid{% endif %}" required>
+        {% if errors.email %}<div class="invalid-feedback">{{ errors.email }}</div>{% endif %}
+      </div>
+
+      <div class="mb-3">
+        <label for="role" class="form-label">Role</label>
+        <select id="role" name="role" class="form-select {% if errors.role %}is-invalid{% endif %}" required>
+          <option value="">Choose a role</option>
+          {% for value in ("doctor", "patient", "admin") %}
+            <option value="{{ value }}" {% if form.get('role') == value %}selected{% endif %}>{{ value|capitalize }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.role %}<div class="invalid-feedback">{{ errors.role }}</div>{% endif %}
+      </div>
+
+      <div class="mb-3" data-role-field="doctor">
+        <label for="doctor_id" class="form-label">Doctor (for doctor accounts)</label>
+        <select id="doctor_id" name="doctor_id" class="form-select {% if errors.doctor_id %}is-invalid{% endif %}">
+          <option value="">Choose a doctor</option>
+          {% for d in doctors %}
+            <option value="{{ d.doctor_id }}" {% if form.get('doctor_id') == d.doctor_id|string %}selected{% endif %}>
+              Dr. {{ d.first_name }} {{ d.last_name }} ({{ d.department_name }})
+            </option>
+          {% else %}
+            <option value="" disabled>Every doctor already has an account</option>
+          {% endfor %}
+        </select>
+        {% if errors.doctor_id %}<div class="invalid-feedback">{{ errors.doctor_id }}</div>{% endif %}
+      </div>
+
+      <div class="mb-3" data-role-field="patient">
+        <label for="patient_id" class="form-label">Patient (for patient accounts)</label>
+        <select id="patient_id" name="patient_id" class="form-select {% if errors.patient_id %}is-invalid{% endif %}">
+          <option value="">Choose a patient</option>
+          {% for p in patients %}
+            <option value="{{ p.patient_id }}" {% if form.get('patient_id') == p.patient_id|string %}selected{% endif %}>
+              {{ p.last_name }}, {{ p.first_name }} (born {{ p.dob.strftime("%b %d, %Y") }})
+            </option>
+          {% else %}
+            <option value="" disabled>Every patient already has an account</option>
+          {% endfor %}
+        </select>
+        {% if errors.patient_id %}<div class="invalid-feedback">{{ errors.patient_id }}</div>{% endif %}
+      </div>
+
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <label for="password" class="form-label">Temporary password</label>
+          <input id="password" name="password" type="password" minlength="8" autocomplete="new-password"
+                 class="form-control {% if errors.password %}is-invalid{% endif %}" required>
+          {% if errors.password %}<div class="invalid-feedback">{{ errors.password }}</div>{% endif %}
+        </div>
+        <div class="col-md-6 mb-3">
+          <label for="confirm_password" class="form-label">Confirm password</label>
+          <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password"
+                 class="form-control {% if errors.confirm_password %}is-invalid{% endif %}" required>
+          {% if errors.confirm_password %}<div class="invalid-feedback">{{ errors.confirm_password }}</div>{% endif %}
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Create account</button>
+      <a href="{{ url_for('admin.users') }}" class="btn btn-link">Back to Users</a>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Show only the doctor or patient dropdown that matches the chosen role.
+  (function () {
+    var role = document.getElementById("role");
+    function update() {
+      document.querySelectorAll("[data-role-field]").forEach(function (field) {
+        field.hidden = field.dataset.roleField !== role.value;
+      });
+    }
+    role.addEventListener("change", update);
+    update();
+  })();
+</script>
+{% endblock %}

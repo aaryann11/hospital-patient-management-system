@@ -1,9 +1,11 @@
 from datetime import date
+
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from ..admin_forms import validate_department, validate_doctor, validate_patient
 from ..data import repository
 from ..security import role_required
 from ..booking import SLOT_TIMES, parse_booking_form
+from ..accounts import validate_account
 
 bp = Blueprint("admin",__name__)
 
@@ -253,6 +255,54 @@ def users():
         "admin/users.html",
         users=repository.list_users(),
     )
+
+ # --- User accounts (Aarshi) -------------------------------------------------
+def _people_without_accounts():
+    """Doctors and patients that can still be given an account."""
+    doctors = [d for d in repository.list_doctors() if d.get("user_id") is None]
+    patients = [p for p in repository.list_patients() if p.get("user_id") is None]
+    return doctors, patients
+
+
+@bp.route("/users/new", methods=["GET", "POST"])
+def user_new():
+    doctors, patients = _people_without_accounts()
+    errors = {}
+    if request.method == "POST":
+        data, errors = validate_account(
+            request.form,
+            {d["doctor_id"] for d in doctors},
+            {p["patient_id"] for p in patients},
+        )
+        if data:
+            try:
+                repository.create_user(**data)
+            except repository.DuplicateEmailError as error:
+                errors["email"] = str(error)
+            except repository.AccountLinkError as error:
+                errors["doctor_id" if data["role"] == "doctor" else "patient_id"] = str(error)
+            else:
+                flash("Account created.", "success")
+                return redirect(url_for("admin.users"))
+    return render_template(
+        "admin/user_form.html",
+        doctors=doctors,
+        patients=patients,
+        form=request.form,
+        errors=errors,
+    ), (400 if errors else 200)
+
+
+@bp.route("/users/<int:user_id>/active", methods=["POST"])
+def user_set_active(user_id):
+    active = request.form.get("active") == "1"
+    if user_id == g.user["user_id"] and not active:
+        flash("You can't disable your own account.", "warning")
+    elif repository.set_user_active(user_id, active):
+        flash("Account enabled." if active else "Account disabled.", "success")
+    else:
+        abort(404)
+    return redirect(url_for("admin.users"))
 
 
 @bp.route("/archive")

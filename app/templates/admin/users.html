@@ -73,14 +73,17 @@
 </style>
 
 <section class="admin-users" aria-label="User accounts">
+    <p><a href="{{ url_for('admin.user_new') }}" class="btn btn-primary">Create an account</a></p>
     <div class="user-table-wrap">
         <table class="user-table">
             <thead>
                 <tr>
                     <th scope="col">ID</th>
                     <th scope="col">Display name</th>
+                    <th scope="col">Email</th>
                     <th scope="col">Role</th>
                     <th scope="col">Status</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
                 </tr>
             </thead>
             <tbody>
@@ -88,6 +91,7 @@
                 <tr>
                     <td>{{ user.user_id }}</td>
                     <td>{{ user.display_name }}</td>
+                    <td>{{ user.email }}</td>
                     <td class="user-role">{{ user.role }}</td>
                     <td>
                         {% if user.is_active %}
@@ -96,10 +100,21 @@
                         <span class="user-status user-status-inactive">Inactive</span>
                         {% endif %}
                     </td>
+                    <td>
+                        {% if user.user_id != g.user.user_id %}
+                        <form method="post" action="{{ url_for('admin.user_set_active', user_id=user.user_id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="active" value="{{ '0' if user.is_active else '1' }}">
+                            <button type="submit" class="btn btn-sm {{ 'btn-outline-danger' if user.is_active else 'btn-outline-success' }}">
+                                {{ "Disable" if user.is_active else "Enable" }}
+                            </button>
+                        </form>
+                        {% endif %}
+                    </td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td class="user-empty" colspan="4">No user accounts found.</td>
+                    <td class="user-empty" colspan="6">No user accounts found.</td>
                 </tr>
                 {% endfor %}
             </tbody>
