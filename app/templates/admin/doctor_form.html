@@ -18,14 +18,6 @@
         background: #fff;
     }
 
-    .doctor-form-notice {
-        margin: 0 0 1.5rem;
-        padding: 1rem;
-        border-left: 4px solid #b36b16;
-        color: #553b1e;
-        background: #fbf3e7;
-    }
-
     .doctor-form-warning {
         margin: 0 0 1rem;
         padding: 0.85rem;
@@ -69,11 +61,11 @@
         margin-top: 1.25rem;
         padding: 0.55rem 1rem;
         border: 0;
-        background: #65747c;
+        background: #176b67;
         color: #fff;
         font: inherit;
         font-weight: 600;
-        cursor: not-allowed;
+        cursor: pointer;
     }
 
     .doctor-form-back {
@@ -87,9 +79,6 @@
 
 <section class="doctor-form-page" aria-label="Doctor form">
     <div class="doctor-form-panel">
-        <p class="doctor-form-notice" role="status">
-            Saving is not available yet. Doctor records cannot be created or updated until backend integration is complete.
-        </p>
         {% if department_notice %}
         <p class="doctor-form-warning" role="status">{{ department_notice }}</p>
         {% endif %}
@@ -99,17 +88,19 @@
             <div class="doctor-form-fields">
                 <div class="doctor-form-field">
                     <label for="doctor-first-name">First name</label>
-                    <input id="doctor-first-name" name="first_name" type="text" value="{{ doctor.first_name if doctor else '' }}" required disabled>
+                    <input id="doctor-first-name" name="first_name" type="text" value="{{ doctor.get('first_name', '') }}" maxlength="50" required {% if errors.get('first_name') %}aria-invalid="true" aria-describedby="doctor-first-name-error"{% endif %}>
                     <p class="doctor-form-hint">Required.</p>
+                    {% if errors.get('first_name') %}<p class="form-error" id="doctor-first-name-error">{{ errors.first_name }}</p>{% endif %}
                 </div>
                 <div class="doctor-form-field">
                     <label for="doctor-last-name">Last name</label>
-                    <input id="doctor-last-name" name="last_name" type="text" value="{{ doctor.last_name if doctor else '' }}" required disabled>
+                    <input id="doctor-last-name" name="last_name" type="text" value="{{ doctor.get('last_name', '') }}" maxlength="50" required {% if errors.get('last_name') %}aria-invalid="true" aria-describedby="doctor-last-name-error"{% endif %}>
                     <p class="doctor-form-hint">Required.</p>
+                    {% if errors.get('last_name') %}<p class="form-error" id="doctor-last-name-error">{{ errors.last_name }}</p>{% endif %}
                 </div>
                 <div class="doctor-form-field">
                     <label for="doctor-department">Department</label>
-                    <select id="doctor-department" name="department_id" required disabled>
+                    <select id="doctor-department" name="department_id" required {% if errors.get('department_id') %}aria-invalid="true" aria-describedby="doctor-department-error"{% endif %}>
                         <option value="">Select a department</option>
                         {% if unavailable_department and doctor %}
                         <option value="{{ doctor.department_id }}" selected>{{ unavailable_department }}</option>
@@ -123,24 +114,39 @@
                         {% endfor %}
                     </select>
                     {% if unavailable_department %}
-                    <p class="doctor-form-hint">The current assignment is shown above and will not be changed by this form.</p>
+                    <p class="doctor-form-hint">The current assignment is shown above. Choose an active department to move this doctor.</p>
                     {% else %}
                     <p class="doctor-form-hint">Required. Choose from active departments.</p>
                     {% endif %}
+                    {% if errors.get('department_id') %}<p class="form-error" id="doctor-department-error">{{ errors.department_id }}</p>{% endif %}
                 </div>
                 <div class="doctor-form-field">
                     <label for="doctor-specialization">Specialization</label>
-                    <input id="doctor-specialization" name="specialization" type="text" value="{{ doctor.specialization if doctor else '' }}" required disabled>
+                    <input id="doctor-specialization" name="specialization" type="text" value="{{ doctor.get('specialization', '') }}" maxlength="100" required {% if errors.get('specialization') %}aria-invalid="true" aria-describedby="doctor-specialization-error"{% endif %}>
                     <p class="doctor-form-hint">Required.</p>
+                    {% if errors.get('specialization') %}<p class="form-error" id="doctor-specialization-error">{{ errors.specialization }}</p>{% endif %}
                 </div>
                 <div class="doctor-form-field">
                     <label for="doctor-email">Email</label>
-                    <input id="doctor-email" name="email" type="email" value="{{ doctor.email if doctor else '' }}" required disabled>
+                    <input id="doctor-email" name="email" type="email" value="{{ doctor.get('email', '') }}" maxlength="150" required {% if errors.get('email') %}aria-invalid="true" aria-describedby="doctor-email-error"{% endif %}>
                     <p class="doctor-form-hint">Required.</p>
+                    {% if errors.get('email') %}<p class="form-error" id="doctor-email-error">{{ errors.email }}</p>{% endif %}
+                </div>
+                <div class="doctor-form-field">
+                    <label for="doctor-license">Licence number</label>
+                    <input id="doctor-license" name="license_number" type="text" value="{{ doctor.get('license_number') or '' }}" maxlength="50" required {% if errors.get('license_number') %}aria-invalid="true" aria-describedby="doctor-license-error"{% endif %}>
+                    <p class="doctor-form-hint">Required. Must be unique.</p>
+                    {% if errors.get('license_number') %}<p class="form-error" id="doctor-license-error">{{ errors.license_number }}</p>{% endif %}
+                </div>
+                <div class="doctor-form-field">
+                    <label for="doctor-dob">Date of birth</label>
+                    <input id="doctor-dob" name="dob" type="date" value="{{ dob_value }}" required {% if errors.get('dob') %}aria-invalid="true" aria-describedby="doctor-dob-error"{% endif %}>
+                    <p class="doctor-form-hint">Required.</p>
+                    {% if errors.get('dob') %}<p class="form-error" id="doctor-dob-error">{{ errors.dob }}</p>{% endif %}
                 </div>
             </div>
 
-            <button class="doctor-form-submit" type="submit" disabled>
+            <button class="doctor-form-submit" type="submit">
                 {{ "Create Doctor" if mode == "create" else "Save Changes" }}
             </button>
         </form>

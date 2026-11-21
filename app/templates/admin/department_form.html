@@ -18,14 +18,6 @@
         background: #fff;
     }
 
-    .department-form-notice {
-        margin: 0 0 1.5rem;
-        padding: 1rem;
-        border-left: 4px solid #b36b16;
-        color: #553b1e;
-        background: #fbf3e7;
-    }
-
     .department-form-fields {
         display: grid;
         gap: 1.1rem;
@@ -60,11 +52,11 @@
         margin-top: 1.25rem;
         padding: 0.55rem 1rem;
         border: 0;
-        background: #65747c;
+        background: #176b67;
         color: #fff;
         font: inherit;
         font-weight: 600;
-        cursor: not-allowed;
+        cursor: pointer;
     }
 
     .department-form-back {
@@ -78,10 +70,6 @@
 
 <section class="department-form-page" aria-label="Department form">
     <div class="department-form-panel">
-        <p class="department-form-notice" role="status">
-            Saving is not available yet. Department records cannot be created or updated until backend integration is complete.
-        </p>
-
         <form method="post">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="department-form-fields">
@@ -91,11 +79,13 @@
                         id="department-name"
                         name="department_name"
                         type="text"
-                        value="{{ department.department_name if department else '' }}"
+                        value="{{ department.get('department_name', '') }}"
+                        maxlength="100"
                         required
-                        disabled
+                        {% if errors.get('department_name') %}aria-invalid="true" aria-describedby="department-name-error"{% endif %}
                     >
                     <p class="department-form-hint">Required.</p>
+                    {% if errors.get('department_name') %}<p class="form-error" id="department-name-error">{{ errors.department_name }}</p>{% endif %}
                 </div>
                 <div class="department-form-field">
                     <label for="department-extension">Extension</label>
@@ -103,14 +93,16 @@
                         id="department-extension"
                         name="extension"
                         type="text"
-                        value="{{ department.extension if department else '' }}"
+                        value="{{ department.get('extension', '') }}"
+                        maxlength="10"
                         required
-                        disabled
+                        {% if errors.get('extension') %}aria-invalid="true" aria-describedby="department-extension-error"{% endif %}
                     >
                     <p class="department-form-hint">Required.</p>
+                    {% if errors.get('extension') %}<p class="form-error" id="department-extension-error">{{ errors.extension }}</p>{% endif %}
                 </div>
             </div>
-            <button class="department-form-submit" type="submit" disabled>
+            <button class="department-form-submit" type="submit">
                 {{ "Create Department" if mode == "create" else "Save Changes" }}
             </button>
         </form>
