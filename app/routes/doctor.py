@@ -1,4 +1,5 @@
-from flask import Blueprint, abort, g, render_template
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from ..consultations import MEDICINE_ROWS, can_record, parse_consultation_form
 from ..data import repository
 from ..security import role_required
 
@@ -50,7 +51,7 @@ def appointments():
     )
 
 
-@bp.route("/appointments/<int:id>/consultation")
+@bp.route("/appointments/<int:id>/consultation", methods=["GET", "POST"])
 def consultation(id):
     current_user = getattr(g, "user", None)
     if not isinstance(current_user, dict) or current_user.get("role") != "doctor":
@@ -72,12 +73,41 @@ def consultation(id):
         abort(404)
 
     consultation_record = repository.get_consultation_for_appointment(id)
+    #Prescription Saving logic
+    recordable = consultation_record is None and can_record(appointment)
+    medicines = repository.list_medicines() if recordable else []
+    errors = {}
+    if request.method == "POST":
+        if not recordable:
+            flash("A consultation can't be recorded for this appointment.", "warning")
+            return redirect(url_for("doctor.consultation", id=id))
+        details, items, errors = parse_consultation_form(
+            request.form, {medicine["medicine_id"] for medicine in medicines})
+        if not errors:
+            try:
+                repository.save_consultation(id, details, items)
+            except repository.ConsultationExistsError as error:
+                flash(str(error), "warning")
+            else:
+                flash("Consultation saved." + (" Prescription issued." if items else ""), "success")
+            return redirect(url_for("doctor.consultation", id=id))
+
+    prescription = None
+    if consultation_record and consultation_record.get("consultation_id"):
+        prescription = repository.get_prescription_for_consultation(consultation_record["consultation_id"])
+
     return render_template(
         "doctor/consultation.html",
         doctor_name=current_user.get("display_name") or "Doctor",
         appointment=appointment,
         consultation=consultation_record,
-    )
+        prescription=prescription,
+        can_record=recordable,
+        medicines=medicines,
+        medicine_rows=MEDICINE_ROWS,
+        form=request.form,
+        errors=errors,
+    ), (400 if errors else 200)
 
 
 @bp.route("/patients/<int:id>/history")

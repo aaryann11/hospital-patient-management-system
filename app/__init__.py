@@ -1,5 +1,5 @@
 import os
-from flask import Flask, g, url_for
+from flask import Flask, g, render_template, url_for
 from config import config_by_name
 from .extensions import csrf
 from . import db
@@ -20,6 +20,7 @@ def create_app(config_name=None):
     app.before_request(load_current_user)
     app.context_processor(home_link)
     register_blueprints(app)
+    register_error_handlers(app)
     return app
 
 
@@ -30,6 +31,20 @@ def home_link():
         return {"home_url": url_for(f"{role}.dashboard"), "home_label": "Dashboard"}
     return {"home_url": url_for("public.index"), "home_label": "Home"}
 
+def register_error_handlers(app):
+    """Use our styled pages instead of Flask's plain ones for these errors."""
+    @app.errorhandler(403)
+    def forbidden(error):
+        return render_template("errors/403.html"), 403
+
+    @app.errorhandler(404)
+    def not_found(error):
+        return render_template("errors/404.html"), 404
+
+    @app.errorhandler(500)
+    def server_error(error):
+        # The full error is in the terminal log; users only see a friendly page.
+        return render_template("errors/500.html"), 500
 
 def register_blueprints(app):
     from .routes.public import bp as public_bp

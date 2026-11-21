@@ -90,8 +90,62 @@
 
     <div class="doctor-consultation-panel">
         <h2>Consultation</h2>
-        {% if consultation is none %}
+                {% if consultation is none %}
         <p class="doctor-consultation-empty">No consultation recorded yet.</p>
+        {% if can_record %}
+        <form method="post" class="consultation-form" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if errors %}<div class="alert alert-danger">Nothing was saved. Please fix the highlighted fields.</div>{% endif %}
+
+            <div class="mb-3">
+                <label for="symptoms" class="form-label">Symptoms</label>
+                <textarea id="symptoms" name="symptoms" rows="3" maxlength="2000" class="form-control">{{ form.get('symptoms', '') }}</textarea>
+            </div>
+            <div class="mb-3">
+                <label for="diagnosis" class="form-label">Diagnosis (required)</label>
+                <input id="diagnosis" name="diagnosis" type="text" maxlength="500" value="{{ form.get('diagnosis', '') }}"
+                       class="form-control {% if errors.diagnosis %}is-invalid{% endif %}" required>
+                {% if errors.diagnosis %}<div class="invalid-feedback">{{ errors.diagnosis }}</div>{% endif %}
+            </div>
+            <div class="mb-3">
+                <label for="treatment_plan" class="form-label">Treatment plan</label>
+                <textarea id="treatment_plan" name="treatment_plan" rows="2" maxlength="2000" class="form-control">{{ form.get('treatment_plan', '') }}</textarea>
+            </div>
+            <div class="mb-3">
+                <label for="notes" class="form-label">Doctor notes</label>
+                <textarea id="notes" name="notes" rows="3" maxlength="2000" class="form-control">{{ form.get('notes', '') }}</textarea>
+            </div>
+
+            <h3 class="h5 mt-4">Prescription (optional)</h3>
+            <p class="text-muted small">Fill in one row per medicine. Leave unused rows empty.</p>
+            {% if errors.medicines %}
+            <div class="alert alert-danger">{% for message in errors.medicines %}<div>{{ message }}</div>{% endfor %}</div>
+            {% endif %}
+            {% for row in range(1, medicine_rows + 1) %}
+            <fieldset class="row g-2 mb-2">
+                <legend class="visually-hidden">Medicine {{ row }}</legend>
+                <div class="col-md-4">
+                    <select name="medicine_id_{{ row }}" class="form-select" aria-label="Medicine {{ row }}">
+                        <option value="">Medicine {{ row }}</option>
+                        {% for m in medicines %}
+                        <option value="{{ m.medicine_id }}" {% if form.get('medicine_id_' ~ row) == m.medicine_id|string %}selected{% endif %}>
+                            {{ m.medicine_name }} {{ m.strength or "" }} {{ m.form or "" }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2"><input name="dosage_{{ row }}" class="form-control" placeholder="Dosage" maxlength="50" value="{{ form.get('dosage_' ~ row, '') }}" aria-label="Dosage {{ row }}"></div>
+                <div class="col-md-2"><input name="frequency_{{ row }}" class="form-control" placeholder="How often" maxlength="50" value="{{ form.get('frequency_' ~ row, '') }}" aria-label="Frequency {{ row }}"></div>
+                <div class="col-md-1"><input name="duration_days_{{ row }}" type="number" min="1" max="365" class="form-control" placeholder="Days" value="{{ form.get('duration_days_' ~ row, '') }}" aria-label="Days {{ row }}"></div>
+                <div class="col-md-3"><input name="instructions_{{ row }}" class="form-control" placeholder="Instructions" maxlength="500" value="{{ form.get('instructions_' ~ row, '') }}" aria-label="Instructions {{ row }}"></div>
+            </fieldset>
+            {% endfor %}
+
+            <button type="submit" class="btn btn-primary mt-3">Save consultation</button>
+        </form>
+        {% else %}
+        <p class="doctor-consultation-empty">A consultation can be recorded on or after the appointment day, unless the appointment was cancelled or missed.</p>
+        {% endif %}
         {% else %}
         <dl class="doctor-consultation-details">
             {% if consultation.get("symptoms") %}
@@ -111,6 +165,16 @@
         <div>
             <h3>Doctor notes</h3>
             <p class="doctor-consultation-note">{{ consultation.doctor_notes }}</p>
+        </div>
+        {% endif %}
+                {% if prescription %}
+        <div>
+            <h3>Prescription</h3>
+            <ul class="consultation-prescription">
+                {% for item in prescription["items"] %}
+                <li><strong>{{ item.medicine_name }} {{ item.strength or "" }}</strong>: {{ item.dosage }}, {{ item.frequency }}, {{ item.duration }}{% if item.instructions %} ({{ item.instructions }}){% endif %}</li>
+                {% endfor %}
+            </ul>
         </div>
         {% endif %}
         {% if not consultation.get("symptoms") and not consultation.get("diagnosis") and not consultation.get("doctor_notes") %}
