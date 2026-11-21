@@ -1,6 +1,6 @@
 import psycopg
-from ..db import get_db, query_all, query_one
 
+from ..db import get_db, query_all, query_one
 
 # --------------------------------------------------------------------------
 # Departments
@@ -27,7 +27,7 @@ def get_department(department_id):
 _DOCTOR_SQL = """
     SELECT d.doctor_id, d.dept_id AS department_id, d.user_id,
            d.first_name, d.last_name, d.specialization, d.email, d.phone,
-           d.qualification, d.biography, d.room_id,
+           d.qualification, d.biography, d.room_id, d.dob, d.gender, d.license_number,
            dep.dept_name AS department_name, r.room_number,
            (d.deleted_at IS NOT NULL) AS is_archived, d.deleted_at AS archived_at
     FROM doctors d
@@ -61,6 +61,92 @@ def list_patients(include_archived=False):
 def get_patient(patient_id):
     return query_one(_PATIENT_SQL + " WHERE patient_id = %s", (patient_id,))
 
+# Admin create and edit
+class DuplicateValueError(Exception):
+    def __init__(self, field, message):
+        super().__init__(message)
+        self.field = field
+        self.message = message
+
+
+_ADMIN_UNIQUE_FIELDS = {
+    "departments_dept_name_key": ("department_name", "A department with this name already exists."),
+    "doctors_email_key": ("email", "This email is already used by another doctor."),
+    "doctors_license_number_key": ("license_number", "This licence number is already registered."),
+}
+
+
+def _save_admin_record(sql, params):
+    connection = get_db()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(sql, params)
+            row = cursor.fetchone()
+        connection.commit()
+    except psycopg.errors.UniqueViolation as error:
+        connection.rollback()
+        duplicate = _ADMIN_UNIQUE_FIELDS.get(error.diag.constraint_name)
+        if duplicate is None:
+            raise
+        raise DuplicateValueError(*duplicate) from error
+    except psycopg.Error:
+        connection.rollback()
+        raise
+    return next(iter(row.values())) if row is not None else None
+
+
+def create_department(data):
+    return _save_admin_record(
+        "INSERT INTO departments (dept_name, extension) VALUES (%s, %s) RETURNING dept_id",
+        (data["department_name"], data["extension"]),
+    )
+
+
+def update_department(department_id, data):
+    return _save_admin_record(
+        "UPDATE departments SET dept_name = %s, extension = %s WHERE dept_id = %s AND deleted_at IS NULL RETURNING dept_id",
+        (data["department_name"], data["extension"], department_id),
+    )
+
+
+def create_doctor(data):
+    return _save_admin_record(
+        """INSERT INTO doctors (dept_id, first_name, last_name, dob, email, specialization, license_number)
+              SELECT dept_id, %s, %s, %s, %s, %s, %s FROM departments
+              WHERE dept_id = %s AND deleted_at IS NULL RETURNING doctor_id""",
+          (data["first_name"], data["last_name"], data["dob"], data["email"],
+            data["specialization"], data["license_number"], data["department_id"]),
+    )
+
+
+def update_doctor(doctor_id, data):
+    return _save_admin_record(
+        """UPDATE doctors SET dept_id = %s, first_name = %s, last_name = %s, dob = %s,
+           email = %s, specialization = %s, license_number = %s
+                     WHERE doctor_id = %s AND deleted_at IS NULL
+                         AND EXISTS (SELECT 1 FROM departments
+                                                 WHERE dept_id = %s AND (deleted_at IS NULL OR dept_id = doctors.dept_id))
+                     RETURNING doctor_id""",
+        (data["department_id"], data["first_name"], data["last_name"], data["dob"],
+                 data["email"], data["specialization"], data["license_number"], doctor_id, data["department_id"]),
+    )
+
+
+def create_patient(data):
+    return _save_admin_record(
+        """INSERT INTO patients (first_name, last_name, dob, gender, contact)
+           VALUES (%s, %s, %s, %s, %s) RETURNING patient_id""",
+        (data["first_name"], data["last_name"], data["dob"], data["gender"], data["contact"]),
+    )
+
+
+def update_patient(patient_id, data):
+    return _save_admin_record(
+        """UPDATE patients SET first_name = %s, last_name = %s, dob = %s, gender = %s, contact = %s
+           WHERE patient_id = %s AND deleted_at IS NULL RETURNING patient_id""",
+        (data["first_name"], data["last_name"], data["dob"], data["gender"], data["contact"], patient_id),
+    )
+
 # --------------------------------------------------------------------------
 # Appointments
 # --------------------------------------------------------------------------
@@ -92,6 +178,113 @@ def get_appointment(appointment_id):
     return query_one(_APPOINTMENT_SQL + " AND a.appointment_id = %s", (appointment_id,))
 
 # --------------------------------------------------------------------------
+# Archive, restore and purge (Shubh)
+# --------------------------------------------------------------------------
+# Record type -> (table, ID column). Table and column names can't be sent as %s,
+# so only names from this fixed list are ever put into the SQL.
+ARCHIVE_TABLES = {
+    "department": ("departments", "dept_id"),
+    "doctor": ("doctors", "doctor_id"),
+    "patient": ("patients", "patient_id"),
+}
+
+
+class RecordInUseError(Exception):
+    """The record can't be archived or purged because other records still depend on it."""
+
+
+def _table(kind):
+    if kind not in ARCHIVE_TABLES:
+        raise ValueError(f"Unknown record type: {kind}")
+    table, key = ARCHIVE_TABLES[kind]
+    return psycopg.sql.Identifier(table), psycopg.sql.Identifier(key)
+
+
+def _has_upcoming_appointments(cur, kind, record_id):
+    if kind not in ("doctor", "patient"):
+        return False
+    cur.execute(
+        psycopg.sql.SQL("""SELECT 1 FROM appointments
+WHERE {} = %s AND status IN ('scheduled', 'confirmed')
+AND appointment_date >= CURRENT_DATE AND deleted_at IS NULL
+LIMIT 1""").format(psycopg.sql.Identifier(f"{kind}_id")),
+        (record_id,),
+    )
+    return cur.fetchone() is not None
+
+
+def _set_account_active(cur, kind, record_id, active):
+    """Archived doctors and patients can't log in; restoring them lets them log in again."""
+    if kind not in ("doctor", "patient"):
+        return
+    table, key = _table(kind)
+    cur.execute(
+        psycopg.sql.SQL("""UPDATE users SET is_active = %s
+WHERE user_id = (SELECT user_id FROM {} WHERE {} = %s)""").format(table, key),
+        (active, record_id),
+    )
+
+
+def archive_record(kind, record_id):
+    """Hide a record (set deleted_at). Returns False if it doesn't exist or is already archived."""
+    table, key = _table(kind)
+    db = get_db()
+    with db.cursor() as cur:
+        if _has_upcoming_appointments(cur, kind, record_id):
+            raise RecordInUseError("Cancel their upcoming appointments before archiving.")
+        cur.execute(
+            psycopg.sql.SQL("""UPDATE {} SET deleted_at = NOW()
+WHERE {} = %s AND deleted_at IS NULL RETURNING 1""").format(table, key),
+            (record_id,),
+        )
+        changed = cur.fetchone() is not None
+        if changed:
+            _set_account_active(cur, kind, record_id, False)
+        db.commit()
+        return changed
+
+
+def restore_record(kind, record_id):
+    """Bring an archived record back. Returns False if it isn't archived."""
+    table, key = _table(kind)
+    db = get_db()
+    with db.cursor() as cur:
+        cur.execute(
+            psycopg.sql.SQL("""UPDATE {} SET deleted_at = NULL
+WHERE {} = %s AND deleted_at IS NOT NULL
+RETURNING 1""").format(table, key),
+            (record_id,),
+        )
+        changed = cur.fetchone() is not None
+        if changed:
+            _set_account_active(cur, kind, record_id, True)
+        db.commit()
+        return changed
+
+
+def purge_record(kind, record_id):
+    """Permanently delete an ARCHIVED record. Raises RecordInUseError if anything still refers to it."""
+    table, key = _table(kind)
+    db = get_db()
+    try:
+        with db.cursor() as cur:
+            cur.execute(
+                psycopg.sql.SQL("""DELETE FROM {} WHERE {} = %s AND deleted_at IS NOT NULL
+RETURNING 1""").format(table, key),
+                (record_id,),
+            )
+            deleted = cur.fetchone() is not None
+            db.commit()
+    except psycopg.errors.ForeignKeyViolation:
+        db.rollback()
+        raise RecordInUseError(
+            "This record is still linked to other records (such as appointments, prescriptions, "
+            "doctors or rooms), so it can't be deleted. It stays archived."
+        )
+    return deleted
+
+
+# --------------------------------------------------------------------------
 # Consultations and prescriptions
 # --------------------------------------------------------------------------
 def get_consultation_for_appointment(appointment_id):
@@ -103,6 +296,65 @@ def get_consultation_for_appointment(appointment_id):
            FROM consultations WHERE appointment_id = %s""",
         (appointment_id,),
     )
+
+#Consultation creation and management logic
+
+class ConsultationExistsError(Exception):
+    """This appointment already has a consultation (Only one per appointment)."""
+
+def list_medicines():
+    return query_all(
+        """SELECT medicine_id, medicine_name, generic_name, form, strength
+           FROM medicines WHERE is_active ORDER BY medicine_name, strength"""
+    )
+
+def save_consultation(appointment_id, consultation, items):
+    """Save a consultation, its prescription and every item, and mark the appointment
+    completed, all in ONE transaction: either everything is saved or nothing is.
+
+    consultation: dict with symptoms, diagnosis, treatment_plan, notes.
+    items: list of dicts with medicine_id, dosage, frequency, duration_days, instructions
+           (an empty list means no prescription).
+    Returns the new consultation_id.
+    """
+    db = get_db()
+    try:
+        with db.cursor() as cur:
+            cur.execute(
+                """INSERT INTO consultations (appointment_id, symptoms, diagnosis, treatment_plan, notes)
+                   VALUES (%s, %s, %s, %s, %s) RETURNING consultation_id""",
+                   (appointment_id, consultation["symptoms"], consultation["diagnosis"],
+                    consultation["treatment_plan"], consultation["notes"])
+            )
+            consultation_id = cur.fetchone()["consultation_id"]
+            if items:
+                cur.execute(
+                    """INSERT INTO prescriptions (consultation_id, patient_id)
+                       SELECT %s, patient_id FROM appointments WHERE appointment_id = %s
+                       RETURNING prescription_id""",
+                       (consultation_id, appointment_id)
+                )
+                prescription_id = cur.fetchone()["prescription_id"]
+                for item in items:
+                    cur.execute(
+                        """INSERT INTO prescription_items
+                           (prescription_id, medicine_id, dosage, frequency, duration_days, instructions)
+                           VALUES (%s, %s, %s, %s, %s, %s)""",
+                        (prescription_id, item["medicine_id"], item["dosage"], item["frequency"],
+                         item["duration_days"], item["instructions"]),
+                    )
+            cur.execute("UPDATE appointments SET status = 'completed' WHERE appointment_id = %s",
+            (appointment_id,))
+        db.commit()
+    except psycopg.errors.UniqueViolation:
+        db.rollback()
+        raise ConsultationExistsError("A consultation was already recorded for this appointment.")
+    except Exception:
+        db.rollback()
+        raise
+    return consultation_id
+
+
 
 def _prescription_items(prescription_id):
     return query_all(

@@ -1,10 +1,27 @@
 from datetime import date
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from ..admin_forms import validate_department, validate_doctor, validate_patient
 from ..data import repository
 from ..security import role_required
 from ..booking import SLOT_TIMES, parse_booking_form
 
 bp = Blueprint("admin",__name__)
+
+
+def _form_values(record=None):
+    values = dict(record or {})
+    if request.method == "POST":
+        values.update(request.form.to_dict())
+        if "department_id" in request.form:
+            try:
+                values["department_id"] = int(request.form["department_id"])
+            except ValueError:
+                values["department_id"] = request.form["department_id"]
+    return values
+
+
+def _date_value(value):
+    return value.isoformat() if hasattr(value, "isoformat") else (value or "")
 
 @bp.before_request
 @role_required("admin")
@@ -29,26 +46,44 @@ def departments():
     )
 
 
-@bp.route("/departments/new")
+@bp.route("/departments/new", methods=["GET", "POST"])
 def department_new():
-    return render_template(
-        "admin/department_form.html",
-        department=None,
-        mode="create",
-    )
+    errors = {}
+    if request.method == "POST":
+        data, errors = validate_department(request.form)
+        if data is not None:
+            try:
+                saved_id = repository.create_department(data)
+            except repository.DuplicateValueError as error:
+                errors[error.field] = error.message
+            else:
+                if saved_id is None:
+                    abort(409)
+                flash("Department created.", "success")
+                return redirect(url_for("admin.departments"))
+    return render_template("admin/department_form.html", department=_form_values(), mode="create", errors=errors), (400 if errors else 200)
 
 
-@bp.route("/departments/<int:id>/edit")
+@bp.route("/departments/<int:id>/edit", methods=["GET", "POST"])
 def department_edit(id):
     department = repository.get_department(id)
     if department is None or department.get("is_archived"):
         abort(404)
 
-    return render_template(
-        "admin/department_form.html",
-        department=department,
-        mode="edit",
-    )
+    errors = {}
+    if request.method == "POST":
+        data, errors = validate_department(request.form)
+        if data is not None:
+            try:
+                saved_id = repository.update_department(id, data)
+            except repository.DuplicateValueError as error:
+                errors[error.field] = error.message
+            else:
+                if saved_id is None:
+                    abort(404)
+                flash("Department saved.", "success")
+                return redirect(url_for("admin.departments"))
+    return render_template("admin/department_form.html", department=_form_values(department), mode="edit", errors=errors), (400 if errors else 200)
 
 
 @bp.route("/doctors")
@@ -61,19 +96,40 @@ def doctors():
     return render_template("admin/doctors.html", doctors=doctors)
 
 
-@bp.route("/doctors/new")
+@bp.route("/doctors/new", methods=["GET", "POST"])
 def doctor_new():
+    departments = repository.list_departments()
+    errors = {}
+    if request.method == "POST":
+        data, errors = validate_doctor(request.form, {department["department_id"] for department in departments})
+        if data is not None:
+            try:
+                saved_id = repository.create_doctor(data)
+            except repository.DuplicateValueError as error:
+                errors[error.field] = error.message
+            else:
+                if saved_id is None:
+                    errors["department_id"] = "Choose an available department."
+                else:
+                    flash("Doctor created.", "success")
+                    return redirect(url_for("admin.doctors"))
+    values = _form_values()
+    unavailable_department = None
+    if errors.get("department_id") and values.get("department_id") not in (None, ""):
+        unavailable_department = f"Unavailable department (ID {values['department_id']})"
     return render_template(
         "admin/doctor_form.html",
-        doctor=None,
-        departments=repository.list_departments(),
+        doctor=values,
+        dob_value=_date_value(values.get("dob")),
+        departments=departments,
         mode="create",
         department_notice=None,
-        unavailable_department=None,
-    )
+        unavailable_department=unavailable_department,
+        errors=errors,
+    ), (400 if errors else 200)
 
 
-@bp.route("/doctors/<int:id>/edit")
+@bp.route("/doctors/<int:id>/edit", methods=["GET", "POST"])
 def doctor_edit(id):
     doctor = repository.get_doctor(id)
     if doctor is None or doctor.get("is_archived"):
@@ -84,6 +140,7 @@ def doctor_edit(id):
     available_department_ids = {department["department_id"] for department in departments}
     unavailable_department = None
     department_notice = None
+    current_department = None
 
     if department_id not in available_department_ids:
         current_department = repository.get_department(department_id) if department_id is not None else None
@@ -97,14 +154,43 @@ def doctor_edit(id):
             unavailable_department = f"{current_department['department_name']} (archived)"
             department_notice = "This doctor's existing department is archived. Its assignment has been preserved."
 
+    errors = {}
+    if request.method == "POST":
+        allowed_department_ids = set(available_department_ids)
+        if current_department is not None and current_department.get("is_archived"):
+            allowed_department_ids.add(department_id)
+        data, errors = validate_doctor(request.form, allowed_department_ids)
+        if data is not None:
+            try:
+                saved_id = repository.update_doctor(id, data)
+            except repository.DuplicateValueError as error:
+                errors[error.field] = error.message
+            else:
+                if saved_id is None:
+                    current_doctor = repository.get_doctor(id)
+                    if current_doctor is None or current_doctor.get("is_archived"):
+                        abort(404)
+                    errors["department_id"] = "Choose an available department."
+                else:
+                    flash("Doctor saved.", "success")
+                    return redirect(url_for("admin.doctors"))
+
+    values = _form_values(doctor)
+    if values.get("department_id") != department_id:
+        unavailable_department = None
+        department_notice = None
+    if errors.get("department_id") and values.get("department_id") not in (None, ""):
+        unavailable_department = f"Unavailable department (ID {values['department_id']})"
     return render_template(
         "admin/doctor_form.html",
-        doctor=doctor,
+        doctor=values,
+        dob_value=_date_value(values.get("dob")),
         departments=departments,
         mode="edit",
         department_notice=department_notice,
         unavailable_department=unavailable_department,
-    )
+        errors=errors,
+    ), (400 if errors else 200)
 
 
 @bp.route("/patients")
@@ -115,30 +201,50 @@ def patients():
     )
 
 
-@bp.route("/patients/new")
+@bp.route("/patients/new", methods=["GET", "POST"])
 def patient_new():
+    errors = {}
+    if request.method == "POST":
+        data, errors = validate_patient(request.form)
+        if data is not None:
+            saved_id = repository.create_patient(data)
+            if saved_id is None:
+                abort(409)
+            flash("Patient created.", "success")
+            return redirect(url_for("admin.patients"))
+    values = _form_values()
     return render_template(
         "admin/patient_form.html",
-        patient=None,
-        dob_value="",
+        patient=values,
+        dob_value=_date_value(values.get("dob")),
         mode="create",
-    )
+        errors=errors,
+    ), (400 if errors else 200)
 
 
-@bp.route("/patients/<int:id>/edit")
+@bp.route("/patients/<int:id>/edit", methods=["GET", "POST"])
 def patient_edit(id):
     patient = repository.get_patient(id)
     if patient is None or patient.get("is_archived"):
         abort(404)
 
-    dob = patient.get("dob")
-    dob_value = dob.strftime("%Y-%m-%d") if dob else ""
+    errors = {}
+    if request.method == "POST":
+        data, errors = validate_patient(request.form)
+        if data is not None:
+            saved_id = repository.update_patient(id, data)
+            if saved_id is None:
+                abort(404)
+            flash("Patient saved.", "success")
+            return redirect(url_for("admin.patients"))
+    values = _form_values(patient)
     return render_template(
         "admin/patient_form.html",
-        patient=patient,
-        dob_value=dob_value,
+        patient=values,
+        dob_value=_date_value(values.get("dob")),
         mode="edit",
-    )
+        errors=errors,
+    ), (400 if errors else 200)
 
 
 @bp.route("/users")
