@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Delete Permanently{% endblock %}
+{% block heading %}Delete permanently{% endblock %}
+{% block subheading %}This can't be undone.{% endblock %}
+
+{% block content %}
+<section class="section">
+    <div class="container" style="max-width: 640px;">
+        <div class="alert alert-warning">
+            You're about to permanently delete <strong>{{ name }}</strong>.
+            Archived records can be restored;
+            deleted ones can't. Records still linked to appointments or
+            prescriptions can't be deleted at all.
+        </div>
+        <form method="post" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+                <label for="confirm_name" class="form-label">Type <strong>{{ name }}</strong> to confirm</label>
+                <input id="confirm_name" name="confirm_name" type="text"
+                       autocomplete="off"
+                       class="form-control {% if error %}is-invalid{% endif %}"
+                       required>
+                {% if error %}<div class="invalid-feedback">{{ error }}</div>{% endif %}
+            </div>
+            <button type="submit" class="btn btn-danger">Delete permanently</button>
+            <a href="{{ url_for('admin.archive') }}" class="btn btn-link">Cancel</a>
+        </form>
+    </div>
+</section>
+{% endblock %}
+
