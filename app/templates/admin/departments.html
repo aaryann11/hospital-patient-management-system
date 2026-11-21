@@ -77,7 +77,17 @@
                     <td>{{ department.department_id }}</td>
                     <td>{{ department.department_name }}</td>
                     <td>{{ department.extension }}</td>
-                    <td><a class="department-edit-link" href="{{ url_for('admin.department_edit', id=department.department_id) }}">Edit</a></td>
+                    <td>
+                        <a class="department-edit-link"
+                            href="{{ url_for('admin.department_edit', id=department.department_id) }}">Edit</a>
+                        <form method="post"
+                            action="{{ url_for('records.archive', kind='department', record_id=department.department_id) }}"
+                            class="d-inline"
+                            onsubmit="return confirm('Archive this department? You can restore it later from the Archive page.');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary ms-2">Archive</button>
+                        </form>
+                    </td>
                 </tr>
                 {% else %}
                 <tr>

@@ -4,6 +4,7 @@ from config import config_by_name
 from .extensions import csrf
 from . import db
 
+
 def create_app(config_name=None):
     config_name = config_name or os.environ.get("APP_CONFIG", "development")
 
@@ -21,6 +22,7 @@ def create_app(config_name=None):
     register_blueprints(app)
     return app
 
+
 def home_link():
     user = g.get("user")
     role = user["role"] if user else None
@@ -28,15 +30,18 @@ def home_link():
         return {"home_url": url_for(f"{role}.dashboard"), "home_label": "Dashboard"}
     return {"home_url": url_for("public.index"), "home_label": "Home"}
 
+
 def register_blueprints(app):
     from .routes.public import bp as public_bp
     from .routes.admin import bp as admin_bp
     from .routes.doctor import bp as doctor_bp
     from .routes.patient import bp as patient_bp
     from .routes.auth import bp as auth_bp
+    from .routes.records import bp as records_bp
 
     app.register_blueprint(public_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(doctor_bp, url_prefix="/doctor")
     app.register_blueprint(patient_bp, url_prefix="/patient")
+    app.register_blueprint(records_bp, url_prefix="/admin/records")

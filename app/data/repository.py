@@ -1,4 +1,6 @@
-from ..db import query_all, query_one
+import psycopg
+
+from ..db import get_db, query_all, query_one
 
 
 # --------------------------------------------------------------------------
@@ -89,6 +91,113 @@ def list_appointments(doctor_id=None, patient_id=None):
 
 def get_appointment(appointment_id):
     return query_one(_APPOINTMENT_SQL + " AND a.appointment_id = %s", (appointment_id,))
+
+# --------------------------------------------------------------------------
+# Archive, restore and purge (Shubh)
+# --------------------------------------------------------------------------
+# Record type -> (table, ID column). Table and column names can't be sent as %s,
+# so only names from this fixed list are ever put into the SQL.
+ARCHIVE_TABLES = {
+    "department": ("departments", "dept_id"),
+    "doctor": ("doctors", "doctor_id"),
+    "patient": ("patients", "patient_id"),
+}
+
+
+class RecordInUseError(Exception):
+    """The record can't be archived or purged because other records still depend on it."""
+
+
+def _table(kind):
+    if kind not in ARCHIVE_TABLES:
+        raise ValueError(f"Unknown record type: {kind}")
+    table, key = ARCHIVE_TABLES[kind]
+    return psycopg.sql.Identifier(table), psycopg.sql.Identifier(key)
+
+
+def _has_upcoming_appointments(cur, kind, record_id):
+    if kind not in ("doctor", "patient"):
+        return False
+    cur.execute(
+        psycopg.sql.SQL("""SELECT 1 FROM appointments
+WHERE {} = %s AND status IN ('scheduled', 'confirmed')
+AND appointment_date >= CURRENT_DATE AND deleted_at IS NULL
+LIMIT 1""").format(psycopg.sql.Identifier(f"{kind}_id")),
+        (record_id,),
+    )
+    return cur.fetchone() is not None
+
+
+def _set_account_active(cur, kind, record_id, active):
+    """Archived doctors and patients can't log in; restoring them lets them log in again."""
+    if kind not in ("doctor", "patient"):
+        return
+    table, key = _table(kind)
+    cur.execute(
+        psycopg.sql.SQL("""UPDATE users SET is_active = %s
+WHERE user_id = (SELECT user_id FROM {} WHERE {} = %s)""").format(table, key),
+        (active, record_id),
+    )
+
+
+def archive_record(kind, record_id):
+    """Hide a record (set deleted_at). Returns False if it doesn't exist or is already archived."""
+    table, key = _table(kind)
+    db = get_db()
+    with db.cursor() as cur:
+        if _has_upcoming_appointments(cur, kind, record_id):
+            raise RecordInUseError("Cancel their upcoming appointments before archiving.")
+        cur.execute(
+            psycopg.sql.SQL("""UPDATE {} SET deleted_at = NOW()
+WHERE {} = %s AND deleted_at IS NULL RETURNING 1""").format(table, key),
+            (record_id,),
+        )
+        changed = cur.fetchone() is not None
+        if changed:
+            _set_account_active(cur, kind, record_id, False)
+        db.commit()
+        return changed
+
+
+def restore_record(kind, record_id):
+    """Bring an archived record back. Returns False if it isn't archived."""
+    table, key = _table(kind)
+    db = get_db()
+    with db.cursor() as cur:
+        cur.execute(
+            psycopg.sql.SQL("""UPDATE {} SET deleted_at = NULL
+WHERE {} = %s AND deleted_at IS NOT NULL
+RETURNING 1""").format(table, key),
+            (record_id,),
+        )
+        changed = cur.fetchone() is not None
+        if changed:
+            _set_account_active(cur, kind, record_id, True)
+        db.commit()
+        return changed
+
+
+def purge_record(kind, record_id):
+    """Permanently delete an ARCHIVED record. Raises RecordInUseError if anything still refers to it."""
+    table, key = _table(kind)
+    db = get_db()
+    try:
+        with db.cursor() as cur:
+            cur.execute(
+                psycopg.sql.SQL("""DELETE FROM {} WHERE {} = %s AND deleted_at IS NOT NULL
+RETURNING 1""").format(table, key),
+                (record_id,),
+            )
+            deleted = cur.fetchone() is not None
+            db.commit()
+    except psycopg.errors.ForeignKeyViolation:
+        db.rollback()
+        raise RecordInUseError(
+            "This record is still linked to other records (such as appointments, prescriptions, "
+            "doctors or rooms), so it can't be deleted. It stays archived."
+        )
+    return deleted
+
 
 # --------------------------------------------------------------------------
 # Consultations and prescriptions

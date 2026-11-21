@@ -87,7 +87,14 @@
                     <td>{{ doctor.department_name }}</td>
                     <td>{{ doctor.specialization }}</td>
                     <td><a class="doctor-email" href="mailto:{{ doctor.email }}">{{ doctor.email }}</a></td>
-                    <td><a class="doctor-edit-link" href="{{ url_for('admin.doctor_edit', id=doctor.doctor_id) }}">Edit</a></td>
+                    <td>
+                        <a class="doctor-edit-link" href="{{ url_for('admin.doctor_edit', id=doctor.doctor_id) }}">Edit</a>
+                        <form method="post" action="{{ url_for('records.archive', kind='doctor', record_id=doctor.doctor_id) }}"
+                              class="d-inline" onsubmit="return confirm('Archive this doctor? You can restore it later from the Archive page.');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary ms-2">Archive</button>
+                        </form>
+                    </td>
                 </tr>
                 {% else %}
                 <tr>
