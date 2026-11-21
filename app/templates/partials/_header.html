@@ -35,6 +35,7 @@
             <li><a href="{{ url_for('admin.patients') }}">Patients</a></li>
             <li><a href="{{ url_for('admin.users') }}">Users</a></li>
             <li><a href="{{ url_for('admin.archive') }}">Archive</a></li>
+            <li><a href="{{ url_for('admin.appointments') }}">My Appointments</a></li>
             {% elif role == "doctor" %}
             <li><a href="{{ url_for('doctor.appointments') }}">My Appointments</a></li>
             {% elif role == "patient" %}

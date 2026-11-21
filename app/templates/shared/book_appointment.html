@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Book an Appointment{% endblock %}
+{% block heading %}Book an appointment{% endblock %}
+{% block subheading %}Appointments are 30 minutes, Monday to Friday, 9:00 AM to 5:00 PM.{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container" style="max-width: 640px;">
+
+    {% if errors %}
+      <div class="alert alert-danger">Please fix the highlighted fields.</div>
+    {% endif %}
+
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      {% if patients is not none %}
+        <div class="mb-3">
+          <label for="patient_id" class="form-label">Patient</label>
+          <select id="patient_id" name="patient_id"
+                  class="form-select {% if errors.patient_id %}is-invalid{% endif %}" required>
+            <option value="">Choose a patient</option>
+            {% for p in patients %}
+              <option value="{{ p.patient_id }}"
+                      {% if form.get('patient_id') == p.patient_id|string %}selected{% endif %}>
+                {{ p.last_name }}, {{ p.first_name }}
+              </option>
+            {% endfor %}
+          </select>
+          {% if errors.patient_id %}
+            <div class="invalid-feedback">{{ errors.patient_id }}</div>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div class="mb-3">
+        <label for="doctor_id" class="form-label">Doctor</label>
+        <select id="doctor_id" name="doctor_id"
+                class="form-select {% if errors.doctor_id %}is-invalid{% endif %}" required>
+          <option value="">Choose a doctor</option>
+          {% for d in doctors %}
+            <option value="{{ d.doctor_id }}"
+                    {% if form.get('doctor_id') == d.doctor_id|string %}selected{% endif %}>
+              Dr. {{ d.first_name }} {{ d.last_name }} ({{ d.department_name }})
+            </option>
+          {% endfor %}
+        </select>
+        {% if errors.doctor_id %}
+          <div class="invalid-feedback">{{ errors.doctor_id }}</div>
+        {% endif %}
+      </div>
+
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <label for="date" class="form-label">Date</label>
+          <input id="date" name="date" type="date" min="{{ min_date }}"
+                 value="{{ form.get('date', '') }}"
+                 class="form-control {% if errors.date %}is-invalid{% endif %}" required>
+          {% if errors.date %}
+            <div class="invalid-feedback">{{ errors.date }}</div>
+          {% endif %}
+        </div>
+
+        <div class="col-md-6 mb-3">
+          <label for="time" class="form-label">Time</label>
+          <select id="time" name="time"
+                  class="form-select {% if errors.time %}is-invalid{% endif %}" required>
+            <option value="">Choose a time</option>
+            {% for t in slot_times %}
+              {% set value = t.strftime('%H:%M') %}
+              <option value="{{ value }}"
+                      {% if form.get('time') == value %}selected{% endif %}>
+                {{ t.strftime('%I:%M %p').lstrip('0') }}
+              </option>
+            {% endfor %}
+          </select>
+          {% if errors.time %}
+            <div class="invalid-feedback">{{ errors.time }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label for="reason" class="form-label">Reason for visit (optional)</label>
+        <textarea id="reason" name="reason" rows="3" maxlength="500"
+                  class="form-control {% if errors.reason %}is-invalid{% endif %}">{{ form.get('reason', '') }}</textarea>
+        {% if errors.reason %}
+          <div class="invalid-feedback">{{ errors.reason }}</div>
+        {% endif %}
+      </div>
+
+      <button type="submit" class="btn btn-primary">Book appointment</button>
+      <a href="{{ back_url }}" class="btn btn-link">Back</a>
+    </form>
+
+  </div>
+</section>
+{% endblock %}

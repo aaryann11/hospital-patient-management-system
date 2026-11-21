@@ -1,4 +1,8 @@
-from flask import Blueprint, abort, g, render_template
+from datetime import date
+from flask import Blueprint, abort,flash, g, redirect, render_template, request, url_for
+from ..data import repository
+from ..security import role_required
+from ..booking import SLOT_TIMES, parse_booking_form
 from ..data import repository
 from ..security import role_required
 
@@ -57,6 +61,7 @@ def appointments():
         "patient/appointments.html",
         patient=patient,
         appointments=patient_appointments,
+        today=date.today(),
     )
 
 
@@ -131,3 +136,48 @@ def history():
         patient=patient,
         history=patient_history,
     )
+
+# --- Booking (Senuri) ------------------------------------------------------
+ 
+@bp.route("/appointments/new", methods=["GET", "POST"])
+def book_appointment():
+    patient_id = g.user["patient_id"]  # always the logged-in patient, never from the form
+    errors = {}
+ 
+    if request.method == "POST":
+        booking, errors = parse_booking_form(request.form, patient_id)
+        if booking:
+            try:
+                repository.create_appointment(
+                    **booking, booked_by_user_id=g.user["user_id"])
+            except repository.SlotTakenError as error:
+                errors["time"] = str(error)
+            else:
+                flash("Appointment booked.", "success")
+                return redirect(url_for("patient.appointments"))
+ 
+    page = render_template(
+        "shared/book_appointment.html",
+        patients=None,  # patients don't choose a patient
+        doctors=repository.list_doctors(),
+        slot_times=SLOT_TIMES,
+        form=request.form,
+        errors=errors,
+        min_date=date.today().isoformat(),
+        back_url=url_for("patient.appointments"),
+    )
+    return page, (400 if errors else 200)
+ 
+ 
+@bp.route("/appointments/<int:appointment_id>/cancel", methods=["POST"])
+def cancel_appointment(appointment_id):
+    appointment = repository.get_appointment(appointment_id)
+    # Someone else's appointment looks exactly like one that doesn't exist.
+    if appointment is None or appointment["patient_id"] != g.user["patient_id"]:
+        abort(404)
+ 
+    if repository.cancel_appointment(appointment_id, "Cancelled by patient"):
+        flash("Appointment cancelled.", "success")
+    else:
+        flash("That appointment can no longer be cancelled.", "warning")
+    return redirect(url_for("patient.appointments"))
