@@ -10,4 +10,5 @@ dropdb --if-exists "$DB"
 createdb "$DB"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f hospital_db.sql
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f seed.sql
+python3 encrypt_seed.py "$DB"
 echo "$DB is ready (demo password: demo1234)"

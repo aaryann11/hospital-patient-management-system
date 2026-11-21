@@ -8,6 +8,7 @@ class Config:
     SITE_NAME = "Clinic HMS" #Name modified later
     SECRET_KEY = os.environ.get("SECRET_KEY")
     DATABASE_URL = os.environ.get("DATABASE_URL")
+    FERNET_KEY = os.environ.get("FERNET_KEY")
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
 
