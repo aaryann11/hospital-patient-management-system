@@ -1,6 +1,7 @@
 import psycopg
 
 from ..db import get_db, query_all, query_one
+from ..crypto import decrypt_fields, encrypt
 
 # --------------------------------------------------------------------------
 # Departments
@@ -55,11 +56,12 @@ _PATIENT_SQL = """
 """
 
 def list_patients(include_archived=False):
-    return query_all(_PATIENT_SQL + " WHERE %s OR deleted_at IS NULL ORDER BY last_name, first_name",
+    rows = query_all(_PATIENT_SQL + " WHERE %s OR deleted_at IS NULL ORDER BY last_name, first_name",
                      (include_archived,))
+    return [decrypt_fields(row, "contact") for row in rows]
 
 def get_patient(patient_id):
-    return query_one(_PATIENT_SQL + " WHERE patient_id = %s", (patient_id,))
+    return decrypt_fields(query_one(_PATIENT_SQL + " WHERE patient_id = %s", (patient_id,)), "contact")
 
 # Admin create and edit
 class DuplicateValueError(Exception):
@@ -136,7 +138,7 @@ def create_patient(data):
     return _save_admin_record(
         """INSERT INTO patients (first_name, last_name, dob, gender, contact)
            VALUES (%s, %s, %s, %s, %s) RETURNING patient_id""",
-        (data["first_name"], data["last_name"], data["dob"], data["gender"], data["contact"]),
+        (data["first_name"], data["last_name"], data["dob"], data["gender"], encrypt(data["contact"])),
     )
 
 
@@ -144,7 +146,7 @@ def update_patient(patient_id, data):
     return _save_admin_record(
         """UPDATE patients SET first_name = %s, last_name = %s, dob = %s, gender = %s, contact = %s
            WHERE patient_id = %s AND deleted_at IS NULL RETURNING patient_id""",
-        (data["first_name"], data["last_name"], data["dob"], data["gender"], data["contact"], patient_id),
+        (data["first_name"], data["last_name"], data["dob"], data["gender"], encrypt(data["contact"]), patient_id),
     )
 
 # --------------------------------------------------------------------------
@@ -288,14 +290,14 @@ RETURNING 1""").format(table, key),
 # Consultations and prescriptions
 # --------------------------------------------------------------------------
 def get_consultation_for_appointment(appointment_id):
-    return query_one(
+    return decrypt_fields(query_one(
         """SELECT consultation_id, appointment_id, consultation_date,
                   symptoms, diagnosis, treatment_plan, notes AS doctor_notes,
                   temperature_c, blood_pressure, heart_rate_bpm, weight_kg, height_cm,
                   follow_up_date
            FROM consultations WHERE appointment_id = %s""",
         (appointment_id,),
-    )
+    ), "diagnosis")
 
 #Consultation creation and management logic
 
@@ -323,7 +325,7 @@ def save_consultation(appointment_id, consultation, items):
             cur.execute(
                 """INSERT INTO consultations (appointment_id, symptoms, diagnosis, treatment_plan, notes)
                    VALUES (%s, %s, %s, %s, %s) RETURNING consultation_id""",
-                   (appointment_id, consultation["symptoms"], consultation["diagnosis"],
+                   (appointment_id, consultation["symptoms"], encrypt(consultation["diagnosis"]),
                     consultation["treatment_plan"], consultation["notes"])
             )
             consultation_id = cur.fetchone()["consultation_id"]
@@ -383,6 +385,7 @@ _PRESCRIPTION_SQL = """
 
 def _with_items(prescription):
     if prescription is not None:
+        decrypt_fields(prescription, "diagnosis")
         prescription["items"] = _prescription_items(prescription["prescription_id"])
     return prescription
 

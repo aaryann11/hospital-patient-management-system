@@ -3,6 +3,7 @@ from flask import Flask, g, render_template, url_for
 from config import config_by_name
 from .extensions import csrf
 from . import db
+from cryptography.fernet import Fernet
 
 
 def create_app(config_name=None):
@@ -13,6 +14,11 @@ def create_app(config_name=None):
 
     if not app.config.get("SECRET_KEY"):
         raise RuntimeError("SECRET_KEY missing: copy .env.example to .env")
+
+    try:
+        Fernet(app.config.get("FERNET_KEY") or "")
+    except ValueError:
+        raise RuntimeError("FERNET_KEY missing or invalid: see .env.example") from None
 
     csrf.init_app(app)
     db.init_app(app)
