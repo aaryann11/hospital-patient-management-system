@@ -28,7 +28,7 @@ def get_department(department_id):
 _DOCTOR_SQL = """
     SELECT d.doctor_id, d.dept_id AS department_id, d.user_id,
            d.first_name, d.last_name, d.specialization, d.email, d.phone,
-           d.qualification, d.biography, d.room_id,
+           d.qualification, d.biography, d.room_id, d.dob, d.gender, d.license_number,
            dep.dept_name AS department_name, r.room_number,
            (d.deleted_at IS NOT NULL) AS is_archived, d.deleted_at AS archived_at
     FROM doctors d
@@ -61,6 +61,92 @@ def list_patients(include_archived=False):
 
 def get_patient(patient_id):
     return query_one(_PATIENT_SQL + " WHERE patient_id = %s", (patient_id,))
+
+# Admin create and edit
+class DuplicateValueError(Exception):
+    def __init__(self, field, message):
+        super().__init__(message)
+        self.field = field
+        self.message = message
+
+
+_ADMIN_UNIQUE_FIELDS = {
+    "departments_dept_name_key": ("department_name", "A department with this name already exists."),
+    "doctors_email_key": ("email", "This email is already used by another doctor."),
+    "doctors_license_number_key": ("license_number", "This licence number is already registered."),
+}
+
+
+def _save_admin_record(sql, params):
+    connection = get_db()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(sql, params)
+            row = cursor.fetchone()
+        connection.commit()
+    except psycopg.errors.UniqueViolation as error:
+        connection.rollback()
+        duplicate = _ADMIN_UNIQUE_FIELDS.get(error.diag.constraint_name)
+        if duplicate is None:
+            raise
+        raise DuplicateValueError(*duplicate) from error
+    except psycopg.Error:
+        connection.rollback()
+        raise
+    return next(iter(row.values())) if row is not None else None
+
+
+def create_department(data):
+    return _save_admin_record(
+        "INSERT INTO departments (dept_name, extension) VALUES (%s, %s) RETURNING dept_id",
+        (data["department_name"], data["extension"]),
+    )
+
+
+def update_department(department_id, data):
+    return _save_admin_record(
+        "UPDATE departments SET dept_name = %s, extension = %s WHERE dept_id = %s AND deleted_at IS NULL RETURNING dept_id",
+        (data["department_name"], data["extension"], department_id),
+    )
+
+
+def create_doctor(data):
+    return _save_admin_record(
+        """INSERT INTO doctors (dept_id, first_name, last_name, dob, email, specialization, license_number)
+              SELECT dept_id, %s, %s, %s, %s, %s, %s FROM departments
+              WHERE dept_id = %s AND deleted_at IS NULL RETURNING doctor_id""",
+          (data["first_name"], data["last_name"], data["dob"], data["email"],
+            data["specialization"], data["license_number"], data["department_id"]),
+    )
+
+
+def update_doctor(doctor_id, data):
+    return _save_admin_record(
+        """UPDATE doctors SET dept_id = %s, first_name = %s, last_name = %s, dob = %s,
+           email = %s, specialization = %s, license_number = %s
+                     WHERE doctor_id = %s AND deleted_at IS NULL
+                         AND EXISTS (SELECT 1 FROM departments
+                                                 WHERE dept_id = %s AND (deleted_at IS NULL OR dept_id = doctors.dept_id))
+                     RETURNING doctor_id""",
+        (data["department_id"], data["first_name"], data["last_name"], data["dob"],
+                 data["email"], data["specialization"], data["license_number"], doctor_id, data["department_id"]),
+    )
+
+
+def create_patient(data):
+    return _save_admin_record(
+        """INSERT INTO patients (first_name, last_name, dob, gender, contact)
+           VALUES (%s, %s, %s, %s, %s) RETURNING patient_id""",
+        (data["first_name"], data["last_name"], data["dob"], data["gender"], data["contact"]),
+    )
+
+
+def update_patient(patient_id, data):
+    return _save_admin_record(
+        """UPDATE patients SET first_name = %s, last_name = %s, dob = %s, gender = %s, contact = %s
+           WHERE patient_id = %s AND deleted_at IS NULL RETURNING patient_id""",
+        (data["first_name"], data["last_name"], data["dob"], data["gender"], data["contact"], patient_id),
+    )
 
 # --------------------------------------------------------------------------
 # Appointments
