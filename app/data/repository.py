@@ -215,18 +215,6 @@ LIMIT 1""").format(psycopg.sql.Identifier(f"{kind}_id")),
     return cur.fetchone() is not None
 
 
-def _set_account_active(cur, kind, record_id, active):
-    """Archived doctors and patients can't log in; restoring them lets them log in again."""
-    if kind not in ("doctor", "patient"):
-        return
-    table, key = _table(kind)
-    cur.execute(
-        psycopg.sql.SQL("""UPDATE users SET is_active = %s
-WHERE user_id = (SELECT user_id FROM {} WHERE {} = %s)""").format(table, key),
-        (active, record_id),
-    )
-
-
 def archive_record(kind, record_id):
     """Hide a record (set deleted_at). Returns False if it doesn't exist or is already archived."""
     table, key = _table(kind)
@@ -240,8 +228,6 @@ WHERE {} = %s AND deleted_at IS NULL RETURNING 1""").format(table, key),
             (record_id,),
         )
         changed = cur.fetchone() is not None
-        if changed:
-            _set_account_active(cur, kind, record_id, False)
         db.commit()
         return changed
 
@@ -258,8 +244,6 @@ RETURNING 1""").format(table, key),
             (record_id,),
         )
         changed = cur.fetchone() is not None
-        if changed:
-            _set_account_active(cur, kind, record_id, True)
         db.commit()
         return changed
 
@@ -494,10 +478,29 @@ def set_user_active(user_id, active):
     db = get_db()
     with db.cursor() as cur:
         cur.execute(
-            "UPDATE users SET is_active = %s WHERE user_id = %s AND deleted_at IS NULL RETURNING user_id",
-            (active, user_id),
+            """UPDATE users SET is_active = %s WHERE user_id = %s AND deleted_at IS NULL
+               AND (NOT %s OR (
+                   NOT EXISTS (SELECT 1 FROM doctors WHERE doctors.user_id = users.user_id AND doctors.deleted_at IS NOT NULL)
+                   AND NOT EXISTS (SELECT 1 FROM patients WHERE patients.user_id = users.user_id AND patients.deleted_at IS NOT NULL)
+                   AND EXISTS (SELECT 1 FROM roles WHERE roles.role_id = users.role_id
+                       AND (roles.role_name <> 'doctor' OR EXISTS (
+                           SELECT 1 FROM doctors WHERE doctors.user_id = users.user_id
+                           AND doctors.deleted_at IS NULL AND doctors.is_active IS TRUE))
+                       AND (roles.role_name <> 'patient' OR EXISTS (
+                           SELECT 1 FROM patients WHERE patients.user_id = users.user_id
+                           AND patients.deleted_at IS NULL AND patients.is_active IS TRUE)))
+               )) RETURNING user_id""",
+            (active, user_id, active),
         )
         changed = cur.fetchone() is not None
+        if active and not changed:
+            cur.execute(
+                "SELECT 1 FROM users WHERE user_id = %s AND deleted_at IS NULL",
+                (user_id,),
+            )
+            if cur.fetchone() is not None:
+                db.rollback()
+                raise AccountLinkError("Restore or link an active profile before enabling its account.")
     db.commit()
     return changed
 
@@ -509,6 +512,9 @@ def set_user_active(user_id, active):
 # patient_id come from whichever profile row points at this user.
 _USER_SQL = """
     SELECT u.user_id, u.email, u.password_hash, u.is_active,
+           (d.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL) AS profile_archived,
+           ((r.role_name = 'doctor' AND (d.doctor_id IS NULL OR d.deleted_at IS NOT NULL OR d.is_active IS NOT TRUE))
+            OR (r.role_name = 'patient' AND (p.patient_id IS NULL OR p.deleted_at IS NOT NULL OR p.is_active IS NOT TRUE))) AS profile_unavailable,
            r.role_name AS role,
            d.doctor_id, p.patient_id,
            COALESCE('Dr. ' || d.first_name || ' ' || d.last_name,

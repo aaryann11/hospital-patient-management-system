@@ -36,7 +36,7 @@ def login():
         password = request.form.get("password", "")
 
         # One message for every failure: don't reveal which emails have accounts
-        if (user is None or not user.get("is_active")
+        if (user is None or not user.get("is_active") or user.get("profile_archived") or user.get("profile_unavailable")
                 or not check_password(password, user["password_hash"])):
             flash("Invalid email or password.", "danger")
             return render_template("auth/login.html"), 401

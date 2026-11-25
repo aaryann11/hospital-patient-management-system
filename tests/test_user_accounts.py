@@ -2,6 +2,11 @@
 
 hospital_test is rebuilt once per test run, so every test uses its OWN emails
 and creates its OWN doctor or patient to link."""
+from uuid import uuid4
+
+import pytest
+import psycopg
+
 from conftest import login
 from app.data import repository
 from app.db import get_db
@@ -118,3 +123,128 @@ def test_admin_cannot_disable_own_account(app, client):
                           follow_redirects=True)
     with app.app_context():
         assert repository.get_user_by_id(1)["is_active"] is True
+
+
+@pytest.mark.parametrize("role", ["doctor", "patient"])
+@pytest.mark.parametrize("initially_active", [True, False])
+def test_archived_profile_blocks_activation_and_preserves_account_state(app, client, role, initially_active):
+    suffix = uuid4().hex
+    email = f"archive-{suffix}@example.invalid"
+    profile_id = new_doctor(app, f"LIC-{suffix}") if role == "doctor" else new_patient(app, f"Patient{suffix}")
+    admin = as_admin(client)
+    assert create(admin, email=email, role=role, **{f"{role}_id": profile_id}).status_code == 302
+    with app.app_context():
+        user_id = repository.get_user_by_email(email)["user_id"]
+
+    owner = app.test_client()
+    assert login(owner, email, PASSWORD).status_code == 302
+    if not initially_active:
+        assert admin.post(f"/admin/users/{user_id}/active", data={"active": "0"}).status_code == 302
+
+    assert admin.post(f"/admin/records/{role}/{profile_id}/archive").status_code == 302
+    assert owner.get(f"/{role}/").status_code == 302
+    assert login(owner, email, PASSWORD).status_code == 401
+    activation = admin.post(f"/admin/users/{user_id}/active", data={"active": "1"}, follow_redirects=True)
+    assert b"Restore or link an active profile before enabling its account." in activation.data
+    with app.app_context():
+        archived_user = repository.get_user_by_id(user_id)
+        assert archived_user["profile_archived"] is True
+        assert archived_user["is_active"] is initially_active
+
+    assert admin.post(f"/admin/records/{role}/{profile_id}/restore").status_code == 302
+    with app.app_context():
+        restored_user = repository.get_user_by_id(user_id)
+        assert restored_user["profile_archived"] is False
+        assert restored_user["is_active"] is initially_active
+    assert login(owner, email, PASSWORD).status_code == (302 if initially_active else 401)
+
+
+def _linked_test_account(app, client, role):
+    suffix = uuid4().hex
+    email = f"missing-{suffix}@example.invalid"
+    first_name = f"Patient{suffix}"
+    profile_id = new_doctor(app, f"LIC-{suffix}") if role == "doctor" else new_patient(app, first_name)
+    admin = as_admin(client)
+    assert create(admin, email=email, role=role, **{f"{role}_id": profile_id}).status_code == 302
+    with app.app_context():
+        user_id = repository.get_user_by_email(email)["user_id"]
+    owner = app.test_client()
+    assert login(owner, email, PASSWORD).status_code == 302
+    name = "Dr. Test Doctor" if role == "doctor" else f"{first_name} Test"
+    return admin, owner, profile_id, user_id, email, name
+
+
+@pytest.mark.parametrize("role", ["doctor", "patient"])
+def test_purged_profile_blocks_login_session_and_reactivation(app, client, role):
+    admin, owner, profile_id, user_id, email, name = _linked_test_account(app, client, role)
+    assert admin.post(f"/admin/records/{role}/{profile_id}/archive").status_code == 302
+    assert admin.post(
+        f"/admin/records/{role}/{profile_id}/purge", data={"confirm_name": name}
+    ).status_code == 302
+
+    with app.app_context():
+        user = repository.get_user_by_id(user_id)
+        assert user is not None
+        assert user[f"{role}_id"] is None
+        assert user["profile_unavailable"] is True
+
+    assert owner.get(f"/{role}/").status_code == 302
+    assert login(owner, email, PASSWORD).status_code == 401
+    activation = admin.post(f"/admin/users/{user_id}/active", data={"active": "1"}, follow_redirects=True)
+    assert b"Restore or link an active profile before enabling its account." in activation.data
+
+
+@pytest.mark.parametrize("role", ["doctor", "patient"])
+def test_inactive_profile_blocks_login_session_and_reactivation(app, client, role):
+    admin, owner, profile_id, user_id, email, _ = _linked_test_account(app, client, role)
+    statements = {
+        "doctor": "UPDATE doctors SET is_active = FALSE WHERE doctor_id = %s",
+        "patient": "UPDATE patients SET is_active = FALSE WHERE patient_id = %s",
+    }
+    with app.app_context():
+        db = get_db()
+        db.execute(statements[role], (profile_id,))
+        db.commit()
+        assert repository.get_user_by_id(user_id)["profile_unavailable"] is True
+
+    assert owner.get(f"/{role}/").status_code == 302
+    assert login(owner, email, PASSWORD).status_code == 401
+    activation = admin.post(f"/admin/users/{user_id}/active", data={"active": "1"}, follow_redirects=True)
+    assert b"Restore or link an active profile before enabling its account." in activation.data
+
+
+@pytest.mark.parametrize("role", ["doctor", "patient"])
+def test_linked_profile_foreign_key_prevents_user_deletion(app, client, role):
+    _, _, profile_id, user_id, _, _ = _linked_test_account(app, client, role)
+    with app.app_context():
+        db = get_db()
+        with pytest.raises(psycopg.errors.ForeignKeyViolation):
+            db.execute("DELETE FROM users WHERE user_id = %s", (user_id,))
+        db.rollback()
+        assert repository.get_user_by_id(user_id) is not None
+        assert getattr(repository, f"get_{role}")(profile_id) is not None
+
+
+@pytest.mark.parametrize("role", ["doctor", "patient"])
+def test_profile_with_appointment_cannot_be_purged(app, client, role):
+    admin, _, profile_id, user_id, _, name = _linked_test_account(app, client, role)
+    suffix = uuid4().hex
+    doctor_id = profile_id if role == "doctor" else new_doctor(app, f"LIC-{suffix}")
+    patient_id = profile_id if role == "patient" else new_patient(app, f"Patient{suffix}")
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            """INSERT INTO appointments (doctor_id, patient_id, appointment_date, start_time, end_time, status)
+               VALUES (%s, %s, %s, %s, %s, %s)""",
+            (doctor_id, patient_id, "2000-01-03", "09:00", "09:30", "completed"),
+        )
+        db.commit()
+
+    assert admin.post(f"/admin/records/{role}/{profile_id}/archive").status_code == 302
+    response = admin.post(
+        f"/admin/records/{role}/{profile_id}/purge", data={"confirm_name": name}, follow_redirects=True
+    )
+    assert b"This record is still linked to other records" in response.data
+    with app.app_context():
+        assert getattr(repository, f"get_{role}")(profile_id)["is_archived"] is True
+        assert repository.get_user_by_id(user_id)["profile_unavailable"] is True
