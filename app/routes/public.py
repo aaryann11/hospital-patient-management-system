@@ -28,7 +28,7 @@ def doctors():
 @bp.route("/contact", methods=["GET","POST"])
 def contact():
     if request.method == "POST":
-        flash("Thanks! Message received.", "success")
+        flash("Demo submission received. No message was sent or saved.", "info")
         return redirect(url_for("public.contact"))
     return render_template("public/contact.html")
 

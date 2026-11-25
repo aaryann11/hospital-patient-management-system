@@ -1,18 +1,10 @@
-<<<<<<< HEAD
 # Hospital & Patient Management System
 
 ---
 
 ## Current status
-|---|---|
-| ✅ | Project folder, virtual environment, `requirements.txt`, `.gitignore` |
-| ✅ | `config.py` + `.env` for settings and secrets |
-| ✅ | App factory (`create_app()` in `app/__init__.py`) and `run.py` |
-| ✅ | Blueprints for each area of the app, with placeholder routes |
-| ⏳ | Templates: copy the Clinic template into `app/static/`, build `base.html` (step 5–6) |
-| ⏳ | Sample data layer, login, role checks (step 7–10) |
 
-Every route currently returns plain text like `"Admin dashboard"`. Real pages come next.
+The Flask application includes public pages and Admin, Doctor and Patient workflows backed by PostgreSQL. The contact form is a demo: it does not send or save messages.
 
 ---
 
@@ -46,7 +38,7 @@ APP_CONFIG=development
 SECRET_KEY=<paste the long random string you just generated using Step #3>
 ```
 
-Leave `DATABASE_URL` and `FERNET_KEY` as they are.
+Set `DATABASE_URL` to your own PostgreSQL database and `FERNET_KEY` to a valid Fernet key. Keep both private. Store the key securely: replacing it makes previously encrypted data unreadable.
 
 ## Run Server:
 ```bash
@@ -54,7 +46,7 @@ python run.py
 # 4. start the server
 ```
 
-Open **http://127.0.0.1:5002**. You should see "Home page".
+Open **http://127.0.0.1:5002**.
 
 ---
 
@@ -74,10 +66,10 @@ HMS/
     └── routes/            # One file (blueprint) per area of the app
         ├── __init__.py    # Empty; marks routes/ as a Python package
         ├── public.py      # Pages anyone can see: /, /about, /departments, /doctors, /contact
-        ├── auth.py        # Login / logout (routes come in step 8)
+        ├── auth.py        # Login / logout
         ├── admin.py       # /admin/...
         ├── doctor.py      # /doctor/...
-        ├── nurse.py       # /nurse/...
+        ├── records.py     # Admin archive, restore and purge
         └── patient.py     # /patient/...
 ```
 
@@ -100,6 +92,7 @@ class Config:
     # JavaScript can't read the login cookie
     SESSION_COOKIE_SAMESITE = "Lax"       
     # cookie isn't sent with other sites' form posts
+  ```
 
 
 Instead of one global `app = Flask(...)`, we build the app inside a function, `create_app()`. Why:
@@ -142,7 +135,6 @@ app.register_blueprint(admin_bp, url_prefix="/admin")   # since every file calls
 | `/contact` | public | `public.contact` |
 | `/admin/` | admin | `admin.dashboard` |
 | `/doctor/` | doctor | `doctor.dashboard` |
-| `/nurse/` | nurse | `nurse.dashboard` |
 | `/patient/` | patient | `patient.dashboard` |
 
 To see the live list at any time: `flask --app run routes`.
@@ -191,7 +183,7 @@ If a URL changes later, every link built with `url_for` keeps working.
   git add . && git commit -m "Describe what changed"
   git push -u origin feature/<short-name>     # then open a Pull Request on GitHub
   ```
-- **SQL (later):** always pass values as parameters, e.g. `cur.execute("... WHERE id = %s", (id,))`. Never build SQL with f-strings, because that allows SQL injection.
+- **SQL:** always pass values as parameters, e.g. `cur.execute("... WHERE id = %s", (id,))`. Never build SQL with f-strings, because that allows SQL injection.
 
 ---
 
@@ -210,22 +202,18 @@ Add this line to your `.env` (it's also in `.env.example`):
 DATABASE_URL=postgresql://localhost/hospital_db
 ~~~
 
-Build or rebuild the database (tables plus demo data) at any time:
-
-~~~bash
-sh db/reset.sh
-~~~
+`db/reset.sh` drops and recreates its target database. With no argument it targets `hospital_db`; never run it against a database containing data you need. Confirm the database name, host and port and obtain approval before any reset.
 
 All demo accounts use the password `demo1234`: `admin@hms.local`, `john.smith@gmail.com`,
 `karen.doe@gmail.com`, `mark.hamil@example.com`, `anne.hathaway@example.com`.
 
-Tests use their own hospital_test database, which pytest rebuilds automatically.
+The pytest session fixture automatically drops and rebuilds `hospital_test`. It always passes that database name to the reset script, independently of `TEST_DATABASE_URL`. Verify that the reset and application connections target the same disposable server and database before running pytest. Do not run pytest against a `hospital_test` database whose contents must be preserved.
 
 | File | What it is |
 |---|---|
 | `db/hospital_db.sql` | Tables, constraints, indexes, views. Change the schema here, through a pull request. |
 | `db/seed.sql` | Small demo data matching the tests. |
-| `db/reset.sh` | Drops and rebuilds `hospital_db` from the two files above. |
+| `db/reset.sh` | Drops and rebuilds its named database, then encrypts demo data. Defaults to `hospital_db`. |
 | `db/seed_large.sql` | Optional: about 12,000 appointments for query timings. Run after `reset.sh`. |
 | `db/timings.sql` | `EXPLAIN ANALYZE` on the main queries, for the report. |
 

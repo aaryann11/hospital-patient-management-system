@@ -94,14 +94,18 @@
                     <td>{{ user.email }}</td>
                     <td class="user-role">{{ user.role }}</td>
                     <td>
-                        {% if user.is_active %}
+                        {% if user.profile_archived %}
+                        <span class="user-status user-status-inactive">Archived profile</span>
+                        {% elif user.profile_unavailable %}
+                        <span class="user-status user-status-inactive">Profile unavailable</span>
+                        {% elif user.is_active %}
                         <span class="user-status user-status-active">Active</span>
                         {% else %}
                         <span class="user-status user-status-inactive">Inactive</span>
                         {% endif %}
                     </td>
                     <td>
-                        {% if user.user_id != g.user.user_id %}
+                        {% if user.user_id != g.user.user_id and not user.profile_archived and not user.profile_unavailable %}
                         <form method="post" action="{{ url_for('admin.user_set_active', user_id=user.user_id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="active" value="{{ '0' if user.is_active else '1' }}">

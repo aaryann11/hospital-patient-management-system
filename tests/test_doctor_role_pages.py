@@ -81,6 +81,50 @@ def test_doctor_only_sees_assigned_appointments(doctor_session, doctor_data, pat
     doctor_data["appointments"].assert_called_once_with(doctor_id=doctor_id)
 
 
+@pytest.mark.parametrize("status,label", [
+    ("scheduled", "Scheduled"), ("cancelled", "Cancelled"),
+    ("completed", "Completed"), ("no_show", "Missed"),
+])
+def test_appointment_status_is_visible(doctor_session, doctor_data, status, label):
+    appointment = {
+        "appointment_id": 101, "doctor_id": 11, "patient_id": 201,
+        "date": date.today(), "time": time(9, 0), "patient_name": "Patient Alpha",
+        "department_name": "Department Alpha", "status": status,
+    }
+    doctor_data["appointments"].side_effect = None
+    doctor_data["appointments"].return_value = [appointment]
+    response = doctor_session().get("/doctor/appointments")
+    assert response.status_code == 200
+    assert b"<th scope=\"col\">Status</th>" in response.data
+    assert label.encode() in response.data
+    assert b"/doctor/appointments/101/consultation" in response.data
+
+
+@pytest.mark.parametrize("status", ["cancelled", "no_show"])
+def test_cancelled_and_missed_consultations_are_not_editable(doctor_session, doctor_data, monkeypatch, status):
+    appointment = {
+        "appointment_id": 101, "doctor_id": 11, "patient_id": 201,
+        "date": date.today(), "time": time(9, 0), "patient_name": "Patient Alpha",
+        "department_name": "Department Alpha", "status": status,
+    }
+    doctor_data["appointment"].side_effect = None
+    doctor_data["appointment"].return_value = appointment
+    doctor_data["consultation"].return_value = None
+    save = Mock()
+    monkeypatch.setattr(repository, "save_consultation", save)
+    client = doctor_session()
+    page = client.get("/doctor/appointments/101/consultation")
+    assert page.status_code == 200
+    assert b"Save consultation" not in page.data
+    assert client.post("/doctor/appointments/101/consultation", data={"diagnosis": "Test"}).status_code == 302
+    save.assert_not_called()
+
+    doctor_data["consultation"].return_value = {"diagnosis": "Previous diagnosis"}
+    page = client.get("/doctor/appointments/101/consultation")
+    assert b"Previous diagnosis" in page.data
+    assert b"Save consultation" not in page.data
+
+
 def test_owned_consultation_is_rendered_after_appointment_lookup(doctor_session, doctor_data):
     response = doctor_session().get("/doctor/appointments/101/consultation")
     assert response.status_code == 200

@@ -85,6 +85,7 @@
                     <th scope="col">Time</th>
                     <th scope="col">Patient</th>
                     <th scope="col">Department</th>
+                    <th scope="col">Status</th>
                     <th scope="col">Consultation</th>
                     <th scope="col">Patient history</th>
                 </tr>
@@ -92,7 +93,7 @@
             <tbody>
                 {% if not has_doctor_profile %}
                 <tr>
-                    <td class="doctor-appointments-empty" colspan="7">No doctor account is linked to this development user.</td>
+                    <td class="doctor-appointments-empty" colspan="8">No doctor account is linked to this development user.</td>
                 </tr>
                 {% elif appointments %}
                     {% for appointment in appointments %}
@@ -102,13 +103,14 @@
                         <td>{{ appointment.time.strftime("%I:%M %p").lstrip("0") }}</td>
                         <td>{{ appointment.patient_name }}</td>
                         <td>{{ appointment.department_name }}</td>
+                        <td>{% set status = appointment.get('status') %}{{ 'Missed' if status == 'no_show' else (status|replace('_', ' ')|capitalize if status else 'Unknown') }}</td>
                         <td><a href="{{ url_for('doctor.consultation', id=appointment.appointment_id) }}">View Consultation</a></td>
                         <td><a href="{{ url_for('doctor.patient_history', id=appointment.patient_id) }}">Patient History</a></td>
                     </tr>
                     {% endfor %}
                 {% else %}
                 <tr>
-                    <td class="doctor-appointments-empty" colspan="7">No appointments are currently assigned to you.</td>
+                    <td class="doctor-appointments-empty" colspan="8">No appointments are currently assigned to you.</td>
                 </tr>
                 {% endif %}
             </tbody>

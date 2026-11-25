@@ -14,7 +14,7 @@ def load_current_user():
     """Runs before every request (registered in create_app). Sets g.user."""
     user_id = session.get("user_id")
     user = repository.get_user_by_id(user_id) if user_id else None
-    g.user = user if user and user.get("is_active") else None
+    g.user = user if user and user.get("is_active") and not user.get("profile_archived") and not user.get("profile_unavailable") else None
 
 
 def login_user(user):

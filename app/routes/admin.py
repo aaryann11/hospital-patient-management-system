@@ -298,10 +298,15 @@ def user_set_active(user_id):
     active = request.form.get("active") == "1"
     if user_id == g.user["user_id"] and not active:
         flash("You can't disable your own account.", "warning")
-    elif repository.set_user_active(user_id, active):
-        flash("Account enabled." if active else "Account disabled.", "success")
     else:
-        abort(404)
+        try:
+            changed = repository.set_user_active(user_id, active)
+        except repository.AccountLinkError as error:
+            flash(str(error), "warning")
+        else:
+            if not changed:
+                abort(404)
+            flash("Account enabled." if active else "Account disabled.", "success")
     return redirect(url_for("admin.users"))
 
 
