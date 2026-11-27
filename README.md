@@ -1,4 +1,4 @@
-# Hospital & Patient Management System
+# Clinic Management System
 
 ---
 
@@ -120,7 +120,7 @@ HMS/
 ```python
 class Config:                     
     # shared by every environment
-    SITE_NAME = "Clinic HMS"
+    SITE_NAME = "Clinic Management System"
     SECRET_KEY = os.environ.get("SECRET_KEY")
     SESSION_COOKIE_HTTPONLY = True        
     # JavaScript can't read the login cookie
