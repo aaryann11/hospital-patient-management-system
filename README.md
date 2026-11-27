@@ -2,11 +2,6 @@
 
 ---
 
-<<<<<<< Updated upstream
-## Current status
-
-The Flask application includes public pages and Admin, Doctor and Patient workflows backed by PostgreSQL. The contact form is a demo: it does not send or save messages.
-=======
 A web app for a small clinic, built with Flask and PostgreSQL. Admins manage
 departments, doctors, patients, user accounts and appointments; doctors see their
 agenda and record consultations with prescriptions; patients book appointments and
@@ -25,7 +20,8 @@ see their prescriptions and visit history.
   SQL, and Fernet encryption of patient phone numbers and diagnoses in the database.
 - **Database rules:** PostgreSQL rejects double-booking a doctor, and archived
   records are soft-deleted (`deleted_at`) so they can be restored.
->>>>>>> Stashed changes
+
+The contact form is a demo: it does not send or save messages.
 
 ---
 
@@ -63,16 +59,12 @@ DATABASE_URL=postgresql://localhost/hospital_db
 TEST_DATABASE_URL=postgresql://localhost/hospital_test
 ```
 
-<<<<<<< Updated upstream
-Set `DATABASE_URL` to your own PostgreSQL database and `FERNET_KEY` to a valid Fernet key. Keep both private. Store the key securely: replacing it makes previously encrypted data unreadable.
-=======
 Generate `FERNET_KEY` (the key that encrypts sensitive columns) with:
 ```bash
 python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 After editing `.env`, open a new VS Code terminal so it picks up the new values.
 Then build the database (see **Database setup** below): `sh db/reset.sh`.
->>>>>>> Stashed changes
 
 ## Run Server:
 ```bash
@@ -80,11 +72,7 @@ python run.py
 # 4. start the server
 ```
 
-<<<<<<< Updated upstream
-Open **http://127.0.0.1:5002**.
-=======
 Open **http://127.0.0.1:5002** and log in with one of the demo accounts below.
->>>>>>> Stashed changes
 
 ---
 
@@ -92,25 +80,6 @@ Open **http://127.0.0.1:5002** and log in with one of the demo accounts below.
 
 ```
 HMS/
-<<<<<<< Updated upstream
-├── run.py                 # Starts the server. Run: python run.py
-├── config.py              # All settings, one class per environment
-├── requirements.txt       # Python packages to install
-├── .env.example           # Template for .env (placeholders only, committed)
-├── .env                   # YOUR secrets (NOT committed, see .gitignore)
-├── .gitignore             # Files Git must never track
-├── .vscode/launch.json    # F5 debugger setup for VS Code
-└── app/
-    ├── __init__.py        # create_app(): builds the Flask app
-    └── routes/            # One file (blueprint) per area of the app
-        ├── __init__.py    # Empty; marks routes/ as a Python package
-        ├── public.py      # Pages anyone can see: /, /about, /departments, /doctors, /contact
-        ├── auth.py        # Login / logout
-        ├── admin.py       # /admin/...
-        ├── doctor.py      # /doctor/...
-        ├── records.py     # Admin archive, restore and purge
-        └── patient.py     # /patient/...
-=======
 ├── run.py                  # Starts the server: python run.py
 ├── config.py               # Settings per environment (development, testing, production)
 ├── requirements.txt
@@ -135,8 +104,7 @@ HMS/
 │   ├── reset.sh            # Rebuilds a database from the files above
 │   ├── seed_large.sql      # ~12,000 appointments for timings
 │   └── timings.sql         # EXPLAIN ANALYZE for the report
-└── tests/                  # 260 pytest tests against hospital_test
->>>>>>> Stashed changes
+└── tests/                  # 279 pytest tests against hospital_test
 ```
 
 ---
@@ -158,13 +126,9 @@ class Config:
     # JavaScript can't read the login cookie
     SESSION_COOKIE_SAMESITE = "Lax"       
     # cookie isn't sent with other sites' form posts
-<<<<<<< Updated upstream
-  ```
-=======
     DATABASE_URL = os.environ.get("DATABASE_URL")
     FERNET_KEY = os.environ.get("FERNET_KEY")
 ```
->>>>>>> Stashed changes
 
 ### create_app(): the app factory
 
@@ -199,18 +163,6 @@ app.register_blueprint(admin_bp, url_prefix="/admin")   # since every file calls
 
 ### Main URLs
 
-<<<<<<< Updated upstream
-| URL | Blueprint | Function (endpoint) |
-|---|---|---|
-| `/` | public | `public.index` |
-| `/about` | public | `public.about` |
-| `/departments` | public | `public.departments` |
-| `/doctors` | public | `public.doctors` |
-| `/contact` | public | `public.contact` |
-| `/admin/` | admin | `admin.dashboard` |
-| `/doctor/` | doctor | `doctor.dashboard` |
-| `/patient/` | patient | `patient.dashboard` |
-=======
 | Area | URLs |
 |---|---|
 | Public | `/`, `/about`, `/departments`, `/doctors`, `/contact`, `/login` |
@@ -218,7 +170,6 @@ app.register_blueprint(admin_bp, url_prefix="/admin")   # since every file calls
 | Archive actions | `/admin/records/<kind>/<id>/archive`, `/restore`, `/purge` |
 | Doctor | `/doctor/` agenda, `/appointments`, `/appointments/<id>/consultation`, `/patients/<id>/history` |
 | Patient | `/patient/` dashboard, `/appointments` (and `/new`), `/prescriptions`, `/history` |
->>>>>>> Stashed changes
 
 Full list: `flask --app run routes`.
 
@@ -266,13 +217,8 @@ The pytest session fixture automatically drops and rebuilds `hospital_test`. It 
 |---|---|
 | `db/hospital_db.sql` | Tables, constraints, indexes, views. Change the schema here, through a pull request. |
 | `db/seed.sql` | Small demo data matching the tests. |
-<<<<<<< Updated upstream
 | `db/reset.sh` | Drops and rebuilds its named database, then encrypts demo data. Defaults to `hospital_db`. |
-| `db/seed_large.sql` | Optional: about 12,000 appointments for query timings. Run after `reset.sh`. |
-=======
-| `db/reset.sh` | Drops and rebuilds `hospital_db` from the two files above. |
 | `db/seed_large.sql` | Optional: about 12,000 appointments for query timings. Run after `reset.sh`. Then run python3 db/encrypt_seed.py hospital_db|
->>>>>>> Stashed changes
 | `db/timings.sql` | `EXPLAIN ANALYZE` on the main queries, for the report. |
 | db/encrypt_seed.py | Encrypts sensitive columns of the demo data. reset.sh runs it. |
 
@@ -296,11 +242,11 @@ The pytest session fixture automatically drops and rebuilds `hospital_test`. It 
 ```bash
 python -m pytest -q
 ```
-pytest rebuilds the `hospital_test` database before the run. Expect 260 passed.
+pytest rebuilds the `hospital_test` database before the run. Expect 279 passed.
 
 ## Credits
 
 Front-end based on the [Clinic template by BootstrapMade](https://bootstrapmade.com/),
 used under its free licence (credit kept in the site footer).
 
-Built for <COSC4606> by Pratham Gandhi, Aaryan Desai, Aarshi, Senuri and Shubh.
+Built for COSC4606-F01 (Data Management Systems) by Aarshi Sapkota, Aaryan Desai, Pratham Gandhi, Senuri Maliduwe Liyana Arachchilage and Shubh Patel.
